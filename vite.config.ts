@@ -4,7 +4,10 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
+  if (command === 'serve') {
+    process.env.CI = 'true';
+  }
   return {
     plugins: [
       react(),
