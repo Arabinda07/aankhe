@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimple } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
@@ -12,10 +12,12 @@ import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import * as Popover from "@radix-ui/react-popover";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { QRCodeSVG } from "qrcode.react";
-import { StorageMode } from "../../lib/schemaTypes";
+import { ModeId, StorageMode } from "../../lib/schemaTypes";
 import { SoftButton } from "../SoftButton";
+import { cn } from "../../lib/utils";
 
 interface ShareControlsProps {
+  mode?: ModeId;
   storageMode: StorageMode;
   sharedUrl: string;
   copied: boolean;
@@ -24,7 +26,94 @@ interface ShareControlsProps {
   onCreateLink: () => void;
 }
 
+interface MessageOpener {
+  id: string;
+  label: string;
+  text: string;
+}
+
+function getMessageOpeners(mode: ModeId = "me"): MessageOpener[] {
+  if (mode === "work") {
+    return [
+      {
+        id: "practical",
+        label: "Practical",
+        text: "I put together a short intro page on how I focus, communicate, and handle feedback so we do not have to guess:",
+      },
+      {
+        id: "kickoff",
+        label: "New project",
+        text: "Before we dive in, here is a quick note on how I work best and what helps things move smoothly:",
+      },
+      {
+        id: "brief",
+        label: "Short",
+        text: "Here is a short working manual with the useful context on how to collaborate with me:",
+      },
+    ];
+  }
+
+  if (mode === "talk") {
+    return [
+      {
+        id: "gentle",
+        label: "Gentle start",
+        text: "I care about how we talk this through. I wrote a short note with the context I want to bring so nothing gets misread:",
+      },
+      {
+        id: "clear",
+        label: "Clear & calm",
+        text: "Before we talk, here is a short note on what I am hoping for and what I want to make sure does not get lost:",
+      },
+      {
+        id: "unhurried",
+        label: "No rush",
+        text: "No need to reply right away—I wrote down a little context so we have a calmer starting point when we talk:",
+      },
+    ];
+  }
+
+  if (mode === "us") {
+    return [
+      {
+        id: "shared",
+        label: "For both of us",
+        text: "I started a short shared note on our rhythm, what gets misread, and what helps us reconnect faster:",
+      },
+      {
+        id: "warm",
+        label: "Warm",
+        text: "Made a small page for the two of us so we do not have to keep explaining the same things from scratch:",
+      },
+      {
+        id: "direct",
+        label: "Direct",
+        text: "Here is the shared context note we talked about—only the included parts are in this link:",
+      },
+    ];
+  }
+
+  return [
+    {
+      id: "warm",
+      label: "Warm",
+      text: "I made a short intro page on how I communicate and what gets misread sometimes, so you do not have to guess:",
+    },
+    {
+      id: "low_pressure",
+      label: "Low-pressure",
+      text: "Instead of sending a wall of text, I put the useful version of how I operate into a short page for you:",
+    },
+    {
+      id: "direct",
+      label: "Direct",
+      text: "Here is a quick intro to how I communicate, recharge, and handle stress when things get busy:",
+    },
+  ];
+}
+
 export function ShareControls({
+  mode = "me",
   storageMode,
   sharedUrl,
   copied,
@@ -33,7 +122,26 @@ export function ShareControls({
   onCreateLink,
 }: ShareControlsProps) {
   const [isQrOpen, setIsQrOpen] = useState(false);
+  const openers = useMemo(() => getMessageOpeners(mode), [mode]);
+  const [selectedOpenerId, setSelectedOpenerId] = useState<string>(openers[0]?.id || "warm");
+  const [copiedNote, setCopiedNote] = useState(false);
   const qrPanelId = useId();
+
+  const activeOpener = openers.find((item) => item.id === selectedOpenerId) || openers[0];
+
+  const handleCopyNoteAndLink = async () => {
+    if (storageMode !== "url") {
+      onCreateLink();
+    }
+    const payload = `${activeOpener.text}\n${sharedUrl}`;
+    try {
+      await navigator.clipboard.writeText(payload);
+      setCopiedNote(true);
+      window.setTimeout(() => setCopiedNote(false), 2500);
+    } catch {
+      onCopyLink();
+    }
+  };
 
   return (
     <div className="min-w-0 bg-parichay-surface p-6 space-y-8 rounded-lg border border-parichay-border shadow-sm sm:p-8">
@@ -87,7 +195,7 @@ export function ShareControls({
             </div>
           )}
 
-          <div className="pt-4 space-y-4">
+          <div className="pt-2 space-y-4">
             <Popover.Root open={isQrOpen} onOpenChange={setIsQrOpen}>
               <Popover.Trigger asChild>
                 <SoftButton
@@ -127,6 +235,61 @@ export function ShareControls({
           </SoftButton>
         </div>
       )}
+
+      <div className="border-t border-parichay-border pt-6 space-y-4">
+        <div className="space-y-1">
+          <h4 className="type-ui-label text-parichay-heading">Send with a short message</h4>
+          <p className="type-caption text-parichay-muted">
+            Pair the link with a plain-language note so it lands naturally.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Message opener style">
+          {openers.map((opener) => {
+            const active = activeOpener.id === opener.id;
+            return (
+              <button
+                key={opener.id}
+                type="button"
+                onClick={() => setSelectedOpenerId(opener.id)}
+                aria-pressed={active}
+                className={cn(
+                  "type-caption min-h-10 rounded-sm border px-3 py-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
+                  active
+                    ? "border-parichay-accent bg-parichay-accent-soft text-parichay-accent-text"
+                    : "border-parichay-border bg-parichay-control text-parichay-text hover:bg-parichay-control-hover"
+                )}
+              >
+                {opener.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="rounded-sm border border-parichay-paper-border bg-parichay-paper p-4">
+          <p className="type-artifact-prose text-sm text-parichay-text">
+            “{activeOpener.text}”
+          </p>
+        </div>
+
+        <SoftButton
+          variant="secondary"
+          className="w-full gap-2"
+          onClick={handleCopyNoteAndLink}
+        >
+          {copiedNote ? (
+            <>
+              <Check size={18} weight="light" className="text-parichay-accent" />
+              <span>Copied message and link</span>
+            </>
+          ) : (
+            <>
+              <Copy size={18} weight="light" />
+              <span>Copy message + link</span>
+            </>
+          )}
+        </SoftButton>
+      </div>
     </div>
   );
 }

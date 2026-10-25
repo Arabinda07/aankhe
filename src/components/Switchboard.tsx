@@ -8,6 +8,7 @@ import { ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 import type { ModeId, OnboardingContext } from "../lib/schemaTypes";
 import { SoftButton } from "./SoftButton";
 import { SwitchboardSetup } from "./SwitchboardSetup";
+import { SampleIntroShowcase } from "./SampleIntroShowcase";
 
 interface SwitchboardProps {
   onStart: (mode: ModeId, onboarding?: OnboardingContext) => void;
@@ -72,6 +73,8 @@ export function Switchboard({
 
         <SwitchboardSetup onStart={onStart} onManualIntentPreload={onManualIntentPreload} />
       </section>
+
+      <SampleIntroShowcase onStart={onStart} onManualIntentPreload={onManualIntentPreload} />
     </div>
   );
 }

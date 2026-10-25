@@ -5,6 +5,8 @@ import {
   createManualWorkspace,
   defaultArtifactFormat,
   isSupportedManualMode,
+  parseManualStateBackup,
+  serializeManualStateBackup,
   type ManualWorkspaceActions,
 } from "./manualWorkspace.ts";
 import type { ManualState, ModeId } from "./schemaTypes.ts";
@@ -75,4 +77,40 @@ test("manual workspace chooses default artifact formats from onboarding context"
   assert.equal(defaultArtifactFormat(), "full");
   assert.equal(defaultArtifactFormat({ recipient: "a friend", misunderstanding: "", depth: "note" }), "summary");
   assert.equal(defaultArtifactFormat({ recipient: "my manager", misunderstanding: "", depth: "manual" }), "full");
+});
+
+test("private JSON backup preserves share, private, and hidden answers and notes", () => {
+  const state: ManualState = {
+    ...createDefaultManualState("work"),
+    tone: "professional",
+    artifactFormat: "full",
+    answers: {
+      W_M_01: "pre_read",
+      W_M_05: ["quiet"],
+      W_M_10: "data",
+    },
+    answerNotes: {
+      W_M_05: "Private reminder for high-pressure weeks.",
+    },
+    visibilityByQuestion: {
+      W_M_01: "share",
+      W_M_05: "private",
+      W_M_10: "hide",
+    },
+  };
+
+  const json = serializeManualStateBackup(state);
+  const parsed = parseManualStateBackup(json);
+
+  assert.equal(parsed.ok, true);
+  assert.ok(parsed.state);
+  assert.equal(parsed.state.mode, "work");
+  assert.deepEqual(parsed.state.answers, state.answers);
+  assert.deepEqual(parsed.state.answerNotes, state.answerNotes);
+  assert.deepEqual(parsed.state.visibilityByQuestion, state.visibilityByQuestion);
+  assert.equal(parsed.state.tone, "professional");
+
+  const invalid = parseManualStateBackup("{not-json");
+  assert.equal(invalid.ok, false);
+  assert.ok(invalid.error);
 });

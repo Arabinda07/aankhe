@@ -17,9 +17,11 @@ import { ShareControls } from "./artifact/ShareControls";
 import { PreviewModeToggle, VisibilityControls } from "./artifact/VisibilityControls";
 import { AnswerReview } from "./artifact/AnswerReview";
 import { MobileExportBar } from "./artifact/MobileExportBar";
+import { DraftBackupControls } from "./DraftBackupControls";
 import { cn } from "../lib/utils";
 import { lazy, Suspense, useEffect } from "react";
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
+import type { ModeId } from "../lib/schemaTypes";
 
 const InstallSheet = lazy(() =>
   import("./InstallSheet").then((module) => ({
@@ -29,12 +31,13 @@ const InstallSheet = lazy(() =>
 
 interface ArtifactStudioProps {
   manual: ManualWorkspace;
+  onRestoredMode?: (mode: ModeId) => void;
 }
 
 type ArtifactTab = "preview" | "review" | "send";
 const defaultArtifactTab: ArtifactTab = "preview";
 
-export function ArtifactStudio({ manual: workspace }: ArtifactStudioProps) {
+export function ArtifactStudio({ manual: workspace, onRestoredMode }: ArtifactStudioProps) {
   const artifactRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useState<ManualViewMode>("included");
   const [excludedSections, setExcludedSections] = useState<string[]>([]);
@@ -173,6 +176,14 @@ export function ArtifactStudio({ manual: workspace }: ArtifactStudioProps) {
               </div>
             )}
           </section>
+          {workspace.exportDraftJson && workspace.importDraftJson && (
+            <DraftBackupControls
+              mode={workspace.mode}
+              onExportJson={workspace.exportDraftJson}
+              onImportJson={workspace.importDraftJson}
+              onRestoredMode={onRestoredMode}
+            />
+          )}
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-3">
             <button
               type="button"
@@ -205,6 +216,7 @@ export function ArtifactStudio({ manual: workspace }: ArtifactStudioProps) {
                 onPrint={printManual}
               />
               <ShareControls
+                mode={workspace.mode}
                 storageMode={workspace.storageMode}
                 sharedUrl={policy.sharedUrl}
                 copied={copied}

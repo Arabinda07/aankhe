@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { composeManual } from "./manualComposer.ts";
 import { PROTOCOL_MANIFEST } from "./protocolManifest.ts";
+import { SAMPLE_STATES_BY_MODE } from "./sampleState.ts";
 import { decodeState, generateSharedUrl, writeStateToHash } from "./stateCompression.ts";
 import type { ArtifactFormat, ManualState, ModeId } from "./schemaTypes.ts";
 
@@ -178,18 +179,23 @@ test("composer creates recognition summaries and handles directness with time to
   assert.match(manualText, /before changing the time/i);
 });
 
-test("composer applies artifact formats and tone variants", () => {
+test("composer applies artifact formats and tone variants without repeating boilerplate on every item", () => {
   const state = makeState();
   state.artifactFormat = "summary";
   state.tone = "professional";
 
   const manual = composeManual(state, { viewMode: "included" });
+  const allDetails = manual.sections.flatMap((section) => section.details.map((d) => d.text));
 
   assert.equal(manual.artifactFormat, "summary");
   assert.equal(manual.tone, "professional");
   assert.match(manual.recipientNote, /context/i);
   assert.ok(manual.sections.length <= 3);
-  assert.equal(manual.sections.some((section) => section.details.some((detail) => /I value clarity/i.test(detail.text))), true);
+  assert.equal(
+    allDetails.filter((text) => /I value clarity/i.test(text)).length,
+    1,
+    "expected professional opening phrase only once, not repeated on every detail"
+  );
 });
 
 test("each artifact format keeps private and hidden answers out of included view", () => {
@@ -203,5 +209,17 @@ test("each artifact format keeps private and hidden answers out of included view
 
     assert.equal(manualText.includes(privateAnswer), false, `${artifactFormat} leaked private answer`);
     assert.equal(manualText.includes(omittedAnswer), false, `${artifactFormat} leaked hidden answer`);
+  }
+});
+
+test("sample states across all four modes demonstrate included and private separation", () => {
+  const modes: ModeId[] = ["me", "work", "talk", "us"];
+  for (const mode of modes) {
+    const sample = SAMPLE_STATES_BY_MODE[mode];
+    const includedManual = composeManual(sample, { viewMode: "included" });
+    const privateManual = composeManual(sample, { viewMode: "private" });
+
+    assert.ok(includedManual.shareableCount > 0, `expected ${mode} sample to have shareable answers`);
+    assert.ok(privateManual.privateCount > 0, `expected ${mode} sample to have private answers`);
   }
 });

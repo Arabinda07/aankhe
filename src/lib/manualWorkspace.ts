@@ -40,6 +40,8 @@ export interface ManualWorkspace {
   updateArtifactFormat: (format: ArtifactFormat) => void;
   updateTone: (tone: TonePreference) => void;
   setStorageMode: (storageMode: StorageMode) => void;
+  exportDraftJson?: () => string;
+  importDraftJson?: (rawJson: string) => { ok: boolean; mode?: ModeId; error?: string };
 }
 
 export interface ManualWorkspaceActions {
@@ -51,6 +53,8 @@ export interface ManualWorkspaceActions {
   updateArtifactFormat: (format: ArtifactFormat) => void;
   updateTone: (tone: TonePreference) => void;
   setStorageMode: (storageMode: StorageMode) => void;
+  exportDraftJson?: () => string;
+  importDraftJson?: (rawJson: string) => { ok: boolean; mode?: ModeId; error?: string };
 }
 
 export function createDefaultManualState(
@@ -73,6 +77,88 @@ export function createDefaultManualState(
 
 export function isSupportedManualMode(mode: string | undefined): mode is ModeId {
   return mode === "me" || mode === "work" || mode === "talk" || mode === "us";
+}
+
+export function serializeManualStateBackup(state: ManualState): string {
+  const payload = {
+    schema: "parichay.manual.v1",
+    exportedAt: new Date().toISOString(),
+    state: {
+      mode: state.mode,
+      answers: state.answers || {},
+      answerNotes: state.answerNotes || {},
+      visibilityByQuestion: state.visibilityByQuestion || {},
+      storageMode: "memory" as StorageMode,
+      onboarding: state.onboarding,
+      artifactFormat: state.artifactFormat || "full",
+      tone: state.tone || "default",
+      updatedAt: state.updatedAt || new Date().toISOString(),
+    },
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseManualStateBackup(
+  rawJson: string
+): { ok: boolean; state?: ManualState; error?: string } {
+  try {
+    const parsed = JSON.parse(rawJson);
+    const candidate = parsed?.state && typeof parsed.state === "object" ? parsed.state : parsed;
+
+    if (!candidate || typeof candidate !== "object") {
+      return { ok: false, error: "This file does not contain a valid Parichay intro draft." };
+    }
+
+    if (!isSupportedManualMode(candidate.mode)) {
+      return { ok: false, error: "This file has an unrecognized intro mode." };
+    }
+
+    if (!candidate.answers || typeof candidate.answers !== "object" || Array.isArray(candidate.answers)) {
+      return { ok: false, error: "This file is missing valid answer data." };
+    }
+
+    if (
+      !candidate.visibilityByQuestion ||
+      typeof candidate.visibilityByQuestion !== "object" ||
+      Array.isArray(candidate.visibilityByQuestion)
+    ) {
+      return { ok: false, error: "This file is missing visibility settings." };
+    }
+
+    const restored: ManualState = {
+      mode: candidate.mode,
+      answers: candidate.answers,
+      answerNotes:
+        candidate.answerNotes && typeof candidate.answerNotes === "object" && !Array.isArray(candidate.answerNotes)
+          ? candidate.answerNotes
+          : {},
+      visibilityByQuestion: candidate.visibilityByQuestion,
+      storageMode: candidate.storageMode === "url" ? "url" : "memory",
+      onboarding:
+        candidate.onboarding && typeof candidate.onboarding === "object"
+          ? candidate.onboarding
+          : undefined,
+      artifactFormat:
+        candidate.artifactFormat === "summary" ||
+        candidate.artifactFormat === "private" ||
+        candidate.artifactFormat === "full"
+          ? candidate.artifactFormat
+          : "full",
+      tone:
+        candidate.tone === "warmer" ||
+        candidate.tone === "direct" ||
+        candidate.tone === "softer" ||
+        candidate.tone === "shorter" ||
+        candidate.tone === "professional"
+          ? candidate.tone
+          : "default",
+      updatedAt: typeof candidate.updatedAt === "string" ? candidate.updatedAt : new Date().toISOString(),
+    };
+
+    return { ok: true, state: restored };
+  } catch {
+    return { ok: false, error: "Could not read this file. Choose a valid .json intro draft." };
+  }
 }
 
 export function createManualWorkspace(
@@ -111,13 +197,19 @@ export function createManualWorkspace(
     updateArtifactFormat: actions.updateArtifactFormat,
     updateTone: actions.updateTone,
     setStorageMode: actions.setStorageMode,
+    exportDraftJson: actions.exportDraftJson ?? (() => serializeManualStateBackup(workingState)),
+    importDraftJson: actions.importDraftJson,
   };
 }
 
 export function defaultArtifactFormat(onboarding?: OnboardingContext): ArtifactFormat {
   if (!onboarding) return "full";
   if (onboarding.depth === "note") return "summary";
-  if (onboarding.recipient.includes("work") || onboarding.recipient.includes("manager") || onboarding.recipient.includes("teammate")) {
+  if (
+    onboarding.recipient.includes("work") ||
+    onboarding.recipient.includes("manager") ||
+    onboarding.recipient.includes("teammate")
+  ) {
     return "full";
   }
 
