@@ -58,10 +58,13 @@ test("mobile theme, early install event and fallback work with blocked storage",
   const light = await color();
   await button(page, "Theme: system").tap();
   await page.getByRole("menuitemradio", { name: "Dark" }).tap();
-  await page.locator('img[src="/illustrations/dark/privacy-page.svg"]').waitFor({ state: "attached" });
+  await page.locator("html.dark").waitFor({ state: "attached" });
   assert.notEqual(await color(), light);
   await openMenu.tap();
   await button(page, "Install Parichay").tap();
+  const sheet = page.getByRole("dialog", { name: "Install Parichay" });
+  await sheet.waitFor();
+  assert.equal(await sheet.locator("img").count(), 0);
   await button(page, "Install app").tap();
   assert.equal(await page.evaluate(() => window.promptCount), 1);
   await openMenu.tap();
@@ -109,7 +112,8 @@ test("one deferred worker, offline deep route and PNG, update with an unsaved se
   const result = await draft.goto(origin + "manual/talk");
   assert.equal(result.fromServiceWorker(), true);
   assert.equal(result.headers()["referrer-policy"], "no-referrer");
-  const answer = draft.getByPlaceholder("Type your answer...");
+  const answer = draft.locator("[aria-labelledby^=question-]:is(input,textarea)");
+  await draft.getByRole("status").filter({ hasText: /offline/i }).waitFor();
   const marker = "Łukasz and Šárka";
   await answer.fill(marker);
   const faces = await draft.evaluate(async (sample) => {
@@ -119,9 +123,9 @@ test("one deferred worker, offline deep route and PNG, update with an unsaved se
   assert.deepEqual(faces, Array(6).fill("loaded"));
   await button(draft, "Preview intro").click();
   await button(draft, "Review sharing").first().click();
-  await button(draft, "Continue to Send / Export").click();
+  await button(draft, "Continue to share or save").click();
   const download = draft.waitForEvent("download");
-  await button(draft, "Save included image").click();
+  await button(draft, "Save image").click();
   const png = await readFile(await (await download).path());
   assert.equal(png.toString("ascii", 1, 4), "PNG");
   await button(draft, "Back to answers").click();
@@ -129,9 +133,12 @@ test("one deferred worker, offline deep route and PNG, update with an unsaved se
   await context.setOffline(false);
   update = true;
   await home.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+  await button(draft, "Later").waitFor();
+  assert.equal(await button(draft, "Refresh").count(), 0);
+  assert.match(await draft.getByRole("status").filter({ hasText: /Update available/ }).innerText(), /backup/);
   await button(draft, "Later").click();
   await Promise.all([home.waitForEvent("load"), button(home, "Refresh").click()]);
-  await home.getByRole("heading", { name: "Your story always ready." }).waitFor();
+  await home.getByRole("heading", { name: "Your Story, Always Ready." }).waitFor();
   assert.equal(await answer.inputValue(), marker);
   assert.deepEqual(errors, []);
 });

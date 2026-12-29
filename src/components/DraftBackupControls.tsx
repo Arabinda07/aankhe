@@ -11,12 +11,14 @@ import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import type { ModeId } from "../lib/schemaTypes";
 
 interface DraftBackupControlsProps {
+  compact?: boolean;
   mode: ModeId;
   onExportJson: () => string;
   onImportJson: (rawJson: string) => { ok: boolean; mode?: ModeId; error?: string };
 }
 
 export function DraftBackupControls({
+  compact,
   mode,
   onExportJson,
   onImportJson,
@@ -50,9 +52,9 @@ export function DraftBackupControls({
       anchor.click();
       document.body.removeChild(anchor);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatusMessage("Private draft saved to your device.");
+      setStatusMessage("Backup download started.");
     } catch {
-      setErrorMessage("Could not save the draft file.");
+      setErrorMessage("Couldn’t download the backup.");
     }
   };
 
@@ -69,7 +71,7 @@ export function DraftBackupControls({
       const result = importCurrent.current(content);
       if (!result.ok) {
         setStatusMessage(null);
-        setErrorMessage(result.error || "Could not restore this draft file.");
+        setErrorMessage(result.error || "Couldn’t restore this backup.");
       }
     };
     reader.onerror = () => {
@@ -79,32 +81,33 @@ export function DraftBackupControls({
   };
 
   return (
-    <div className="rounded-md border border-parichay-border bg-parichay-surface p-4 sm:px-5 sm:py-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className={compact ? "" : "rounded-sm border border-parichay-border-strong bg-parichay-surface p-4 sm:px-5 sm:py-4"}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <p className="type-ui-label text-parichay-heading">Private local backup</p>
-          <p className="type-caption text-parichay-muted">
-            Save a local file to keep included, private, and omitted answers on your device without an account.
+          {!compact && <p className="type-ui-label text-parichay-heading">Draft backup</p>}
+          <p id="backup-warning" className="type-caption text-parichay-muted">
+            This file contains the whole draft, including private and omitted answers. Keep it somewhere private.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            aria-describedby="backup-warning"
             onClick={handleSavePrivateFile}
-            className="type-ui-label inline-flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border bg-parichay-control px-3.5 py-2 text-parichay-text transition-colors hover:bg-parichay-control-hover whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+            className="type-ui-label inline-flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border-strong bg-parichay-control px-3.5 py-2 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
           >
-            <DownloadSimple size={18} weight="light" />
-            <span>Save private file</span>
+            <DownloadSimple size={18} aria-hidden="true" />
+            <span>Download backup</span>
           </button>
 
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="type-ui-label inline-flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border bg-parichay-control px-3.5 py-2 text-parichay-text transition-colors hover:bg-parichay-control-hover whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+            className="type-ui-label inline-flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border-strong bg-parichay-control px-3.5 py-2 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
           >
-            <UploadSimple size={18} weight="light" />
-            <span>Restore from file</span>
+            <UploadSimple size={18} aria-hidden="true" />
+            <span>Restore backup</span>
           </button>
 
           <input
@@ -112,22 +115,22 @@ export function DraftBackupControls({
             type="file"
             accept=".json,application/json"
             onChange={handleFileChange}
-            className="sr-only"
-            aria-label="Restore private draft file"
+            hidden
+            aria-label="Restore backup file"
           />
         </div>
       </div>
 
       {statusMessage && (
         <p role="status" className="type-caption mt-3 flex items-center gap-1.5 text-parichay-accent">
-          <Check size={16} weight="light" />
+          <Check size={16} aria-hidden="true" />
           <span>{statusMessage}</span>
         </p>
       )}
 
       {errorMessage && (
         <p role="alert" className="type-caption mt-3 flex items-center gap-1.5 text-parichay-danger">
-          <WarningCircle size={16} weight="fill" />
+          <WarningCircle size={16} weight="fill" aria-hidden="true" />
           <span>{errorMessage}</span>
         </p>
       )}

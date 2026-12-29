@@ -3,15 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { Briefcase } from "@phosphor-icons/react/dist/csr/Briefcase";
-import { EnvelopeSimple } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
-import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
-import { Handshake } from "@phosphor-icons/react/dist/csr/Handshake";
-import { UsersThree } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import type React from "react";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ManualDepth, ModeId, OnboardingContext } from "../lib/schemaTypes";
 import { cn } from "../lib/utils";
 import { SoftButton } from "./SoftButton";
@@ -21,22 +15,36 @@ interface SwitchboardSetupProps {
   onManualIntentPreload: () => void;
 }
 
-type RecipientId = "manager" | "partner" | "talk" | "sync";
-type SetupStep = 0 | 1 | 2;
+const inkPaths = {
+  work: "M2 19V5h7l2 3h11v11z M2 10h20",
+  me: "M2 5h20v14H2z M2 5l10 8L22 5 M2 19l6-6m8 0 6 6",
+  talk: "M2 4h14v10H8l-4 3v-3H2z M16 9h6v10h-2v2l-4-2h-6v-5 M6 9h6",
+  us: "M12 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M1 20a7 7 0 0 1 14 0 M15 4a4 4 0 0 1 0 8 M16 13a7 7 0 0 1 7 7",
+  note: "M5 3h14v13l-5 5H5z M14 21v-5h5 M9 8h6 M9 12h4",
+  manual: "M4 3h16v18H4z M8 3v18 M12 8h5 M12 12h3",
+  deep: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14 M16 5v6l1.5-1 1.5 1V5",
+};
+
+function InkIcon({ name }: { name: keyof typeof inkPaths }) {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      <path d={inkPaths[name]} />
+    </svg>
+  );
+}
 
 interface RecipientOption {
-  id: RecipientId;
   label: string;
   description: string;
   mode: ModeId;
-  icon: React.ReactNode;
 }
 
 const RECIPIENTS: RecipientOption[] = [
-  { id: "manager", label: "Work", description: "For a manager, teammate, client, or collaborator who needs the useful version.", mode: "work", icon: <Briefcase size={24} weight="light" /> },
-  { id: "partner", label: "Someone close", description: "For someone who cares about you and wants fewer wrong guesses.", mode: "me", icon: <Handshake size={24} weight="light" /> },
-  { id: "talk", label: "Hard conversation", description: "For a note before something you do not want to fumble.", mode: "talk", icon: <EnvelopeSimple size={24} weight="light" /> },
-  { id: "sync", label: "Two of us", description: "For two people trying to stop explaining the same thing twice.", mode: "us", icon: <UsersThree size={24} weight="light" /> },
+  { label: "Work", description: "For someone you work with, like a teammate or client.", mode: "work" },
+  { label: "Someone close", description: "For a friend, partner or family member.", mode: "me" },
+  { label: "Hard conversation", description: "For something you’d like to say before you talk.", mode: "talk" },
+  { label: "Two of us", description: "For things you’d like to agree on together.", mode: "us" },
 ];
 
 const MISREAD_TOPICS = [
@@ -45,211 +53,113 @@ const MISREAD_TOPICS = [
   "what I need when stressed",
   "how I show care",
   "what gets misread",
-  "what helps things go better",
+  "what helps us get along",
 ];
 
 const DEPTHS: Array<{ id: ManualDepth; label: string; description: string }> = [
-  { id: "note", label: "Quick intro", description: "Just the essentials for a fast read." },
-  { id: "manual", label: "Standard intro", description: "Enough context to be useful without making it a project." },
-  { id: "deep", label: "Deeper intro", description: "More room for care, context, and edge cases." },
+  { id: "note", label: "Quick intro", description: "5 questions" },
+  { id: "manual", label: "Standard intro", description: "12 questions" },
+  { id: "deep", label: "Deeper intro", description: "36 questions" },
 ];
 
 export function SwitchboardSetup({ onStart, onManualIntentPreload }: SwitchboardSetupProps) {
-  const [recipientId, setRecipientId] = useState<RecipientId>("manager");
+  const [recipient, setRecipient] = useState(RECIPIENTS[0]);
   const [misunderstanding, setMisunderstanding] = useState(MISREAD_TOPICS[0]);
   const [depth, setDepth] = useState<ManualDepth>("manual");
-  const [step, setStep] = useState<SetupStep>(0);
+  const [step, setStep] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
 
-  const recipient = useMemo(
-    () => RECIPIENTS.find((item) => item.id === recipientId) || RECIPIENTS[0],
-    [recipientId]
-  );
+  useLayoutEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [step]);
 
-  const onboarding: OnboardingContext = {
-    recipient: recipient.label.toLowerCase(),
-    misunderstanding,
-    depth,
-  };
+  function advance() {
+    if (step < 2) {
+      setStep(step + 1);
+      return;
+    }
+    onManualIntentPreload();
+    onStart(recipient.mode, { recipient: recipient.label.toLowerCase(), misunderstanding, depth });
+  }
 
   return (
-    <aside
-      id="onboarding"
-      aria-label="Intro setup"
-      className="w-full min-w-0 max-w-[600px] justify-self-start sm:justify-self-center lg:justify-self-end rounded-lg sm:border sm:border-parichay-border sm:bg-parichay-surface py-6 sm:p-3 md:p-3 sm:shadow-sm scroll-mt-24 lg:scroll-mt-32"
-    >
-      <div className="rounded-md sm:border sm:border-parichay-paper-border sm:bg-parichay-paper sm:px-5 sm:py-6 md:px-8 md:py-10 sm:shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)]">
-        <div className="space-y-8">
-          <div className="flex items-center justify-between gap-4">
-            <p className="type-meta text-parichay-muted">Step {step + 1} / 3</p>
-            <div className="flex gap-1" aria-hidden="true">
-              {[0, 1, 2].map((item) => (
-                <span
-                  key={item}
-                  className={cn(
-                    "block h-1.5 w-8 rounded-[3px]",
-                    item <= step ? "bg-parichay-accent" : "bg-parichay-surface-soft"
-                  )}
-                />
-              ))}
-            </div>
-          </div>
+    <aside id="onboarding" aria-label="Intro setup" tabIndex={-1} className="scroll-mt-6 space-y-3">
+      <p className="type-meta tabular-nums text-parichay-muted">Step {step + 1} / 3</p>
+      <h2 ref={heading} id="setup-question" tabIndex={-1} className="type-question-builder scroll-mt-16 text-parichay-heading">
+        {["Who is this for?", "What should they understand?", "How many questions would you like?"][step]}
+      </h2>
+      <div key={step} role="radiogroup" aria-labelledby="setup-question" className="space-y-1">
+        {step === 0 && RECIPIENTS.map(item => (
+          <Choice key={item.mode} label={item.label} description={item.description} icon={<InkIcon name={item.mode} />}
+            checked={recipient === item} onChange={() => setRecipient(item)} />
+        ))}
+        {step === 1 && MISREAD_TOPICS.map(topic => (
+          <Choice key={topic} label={topic}
+            checked={misunderstanding === topic} onChange={() => setMisunderstanding(topic)} />
+        ))}
+        {step === 2 && DEPTHS.map(item => (
+          <Choice key={item.id} label={item.label} description={item.description} icon={<InkIcon name={item.id} />}
+            checked={depth === item.id} onChange={() => setDepth(item.id)} />
+        ))}
+      </div>
 
-          {step === 0 && (
-            <ChoiceGroup title="Who is this for?">
-              <div className="grid gap-3 sm:grid-cols-2">
-                {RECIPIENTS.map((item) => (
-                  <div key={item.id}>
-                    <ChoiceCard
-                      active={recipientId === item.id}
-                      title={item.label}
-                      description={item.description}
-                      icon={item.icon}
-                      onClick={() => setRecipientId(item.id)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </ChoiceGroup>
-          )}
-
-          {step === 1 && (
-            <ChoiceGroup title="What should they understand?">
-              <div className="flex flex-wrap gap-3">
-                {MISREAD_TOPICS.map((item) => (
-                  <span key={item}>
-                    <SmallChoice active={misunderstanding === item} onClick={() => setMisunderstanding(item)}>
-                      {item}
-                    </SmallChoice>
-                  </span>
-                ))}
-              </div>
-            </ChoiceGroup>
-          )}
-
-          {step === 2 && (
-            <ChoiceGroup title="How long should it be?">
-              <div className="grid gap-3">
-                {DEPTHS.map((item) => (
-                  <div key={item.id}>
-                    <ChoiceCard
-                      active={depth === item.id}
-                      title={item.label}
-                      description={item.description}
-                      icon={<FileText size={24} weight="light" />}
-                      onClick={() => setDepth(item.id)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </ChoiceGroup>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            {step > 0 && (
-              <button
-                type="button"
-                onClick={() => setStep((current) => Math.max(0, current - 1) as SetupStep)}
-                className="type-ui-label min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-              >
-                Back
-              </button>
-            )}
-            <SoftButton
-              size="md"
-              onClick={() => {
-                if (step < 2) {
-                  setStep((current) => Math.min(2, current + 1) as SetupStep);
-                  return;
-                }
-
-                onManualIntentPreload();
-                onStart(recipient.mode, onboarding);
-              }}
-              onFocus={onManualIntentPreload}
-              onPointerEnter={onManualIntentPreload}
-              onTouchStart={onManualIntentPreload}
-              icon={<ArrowRight size={16} />}
-              className="ml-auto min-w-44"
-            >
-              {step < 2 ? "Continue" : "Start the questions"}
-            </SoftButton>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center gap-3 pt-2">
+        {step > 0 && (
+          <button
+            type="button"
+            onClick={() => setStep(step - 1)}
+            className="type-ui-label min-h-11 py-2 text-parichay-muted hover:text-parichay-text focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Back
+          </button>
+        )}
+        <SoftButton
+          size="md"
+          onClick={advance}
+          onFocus={onManualIntentPreload}
+          onPointerEnter={onManualIntentPreload}
+          onTouchStart={onManualIntentPreload}
+          forward
+          className="ml-auto w-48 max-w-full gap-1.5 px-3"
+        >
+          {step < 2 ? "Continue" : "Start the questions"}
+        </SoftButton>
       </div>
     </aside>
   );
 }
 
-function ChoiceGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-5">
-      <h2 className="type-panel-title text-parichay-heading">{title}</h2>
-      {children}
-    </section>
-  );
+interface ChoiceProps {
+  label: string;
+  description?: string;
+  icon?: React.ReactNode;
+  checked: boolean;
+  onChange: () => void;
 }
 
-function ChoiceCard({
-  active,
-  title,
-  description,
-  icon,
-  onClick,
-}: {
-  active: boolean;
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-  onClick: () => void;
-}) {
+function Choice({ label, description, icon, checked, onChange }: ChoiceProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "group h-full min-h-24 w-full rounded-md p-4 text-left transition-all duration-300 ease-[var(--ease-out-expo)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-        active
-          ? "bg-parichay-accent-soft text-parichay-accent-text ring-1 ring-inset ring-parichay-accent/20"
-          : "bg-parichay-paper-muted/50 text-parichay-text ring-1 ring-inset ring-parichay-paper-border hover:bg-parichay-paper-muted hover:ring-parichay-border"
-      )}
-    >
-      <span className="mb-3 flex items-center justify-between gap-4">
-        <span className="type-ui-label flex items-center gap-2">
-          {title}
-          <CheckCircle size={16} weight="fill" aria-hidden="true"
-            className={cn("text-parichay-accent motion-safe:transition-[opacity,scale]", !active && "scale-50 opacity-0")}
-          />
+    <label className="relative flex min-h-11 cursor-pointer items-center justify-between gap-4 py-2 hover:text-parichay-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-parichay-focus">
+      <input
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        type="radio"
+        name="setup-choice"
+        value={label}
+        checked={checked}
+        onChange={onChange}
+      />
+      <span>
+        <span className={cn("type-ui-label flex items-center gap-2", checked && "text-parichay-accent")}>
+          {label}
+          {checked && <CheckCircle size={16} weight="fill" className="shrink-0" aria-hidden="true" />}
         </span>
-        <span aria-hidden="true" className={cn("transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1", active ? "text-parichay-accent" : "text-parichay-muted")}>{icon}</span>
+        {description && <span className="type-caption mt-1 block text-parichay-muted">{description}</span>}
       </span>
-      <span className={cn(
-        "type-caption block",
-        active ? "text-parichay-accent-text-muted" : "text-parichay-muted"
-      )}>{description}</span>
-    </button>
-  );
-}
-
-function SmallChoice({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "type-caption min-h-11 rounded-sm px-4 py-2 transition-all duration-300 ease-[var(--ease-out-expo)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-        active
-          ? "bg-parichay-accent text-parichay-on-accent"
-          : "bg-transparent text-parichay-text ring-1 ring-inset ring-parichay-border hover:bg-parichay-surface-halo-hover hover:ring-parichay-border-strong"
-      )}
-    >
-      <span className="flex items-center gap-2">
-        {children}
-        <CheckCircle size={16} weight="fill" aria-hidden="true"
-          className={cn("motion-safe:transition-[opacity,scale]", !active && "scale-50 opacity-0")}
-        />
-      </span>
-    </button>
+      {icon && <span aria-hidden="true" className={checked ? "text-parichay-accent" : "text-parichay-muted"}>{icon}</span>}
+    </label>
   );
 }

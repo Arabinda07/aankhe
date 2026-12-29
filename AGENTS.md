@@ -13,7 +13,7 @@ Use Geist for UI, structure, navigation, buttons, labels, captions, metadata, ch
 - Client-side only: no backend, database, accounts, server persistence, or analytics unless explicitly requested.
 - No botanical green, sage green, leaf marks, green success states, neon color, glassmorphism, heavy shadows, loud gradients, emojis, pill buttons, or dashboard aesthetic.
 - Use semantic design tokens, warm paper surfaces, soft 1px borders, modest rectangular radii, and generous whitespace.
-- Use Phosphor icons for product UI.
+- Use regular Phosphor outlines for functional UI. Custom ink drawings are approved for expressive setup icons. Keep the pixel postbox for the favicon and app icons.
 - Preserve visibility rules: Share answers may leave the page; Private answers stay local; Hide answers are omitted.
 - Controls may say `Share`, `Private`, and `Hide`. Explanatory copy should prefer `included`, `private`, and `omitted`.
 

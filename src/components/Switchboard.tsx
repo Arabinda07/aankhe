@@ -3,84 +3,75 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, useCallback } from "react";
-import { ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
+import { lazy, Suspense, useRef, useState } from "react";
+import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import type { ModeId, OnboardingContext } from "../lib/schemaTypes";
-import { SoftButton } from "./SoftButton";
 import { SwitchboardSetup } from "./SwitchboardSetup";
-import { BelowFold } from "./BelowFold";
 
-const SampleIntroShowcase = lazy(() =>
-  import("./SampleIntroShowcase").then(({ SampleIntroShowcase }) => ({ default: SampleIntroShowcase }))
-);
+declare const __SAMPLE_EXCERPT__: string;
+
+const loadSample = () => import("./SampleIntroShowcase");
+const SampleIntroShowcase = lazy(() => loadSample().then(module => ({ default: module.SampleIntroShowcase })));
+
+function preloadSample() {
+  void loadSample().catch(() => {}); // Retry on expansion.
+}
 
 interface SwitchboardProps {
   onStart: (mode: ModeId, onboarding?: OnboardingContext) => void;
-  onLearnMore: () => void;
   onManualIntentPreload: () => void;
 }
 
-export function Switchboard({
-  onStart,
-  onLearnMore,
-  onManualIntentPreload,
-}: SwitchboardProps) {
-  const scrollToOnboarding = useCallback(() => {
-    onManualIntentPreload();
-    document.getElementById("onboarding")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [onManualIntentPreload]);
+export function Switchboard(props: SwitchboardProps) {
+  const [expanded, setExpanded] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  function collapse() {
+    setExpanded(false);
+    trigger.current?.focus({ preventScroll: true });
+    trigger.current?.scrollIntoView({ block: "start" });
+  }
 
   return (
-    <div className="bg-parichay-bg">
-      <section className="mx-auto grid max-w-7xl grid-cols-1 gap-16 px-6 py-12 text-left md:py-20 lg:grid-cols-[minmax(0,0.82fr)_minmax(420px,1fr)] lg:items-start lg:gap-12 xl:gap-24 lg:py-28 xl:py-32">
-        <div className="flex w-full min-w-0 flex-col space-y-10 lg:space-y-12 lg:sticky lg:top-32 lg:pt-4">
-          <div className="space-y-6 md:space-y-8">
-            <h1 className="type-serif-title text-parichay-heading lg:max-w-xl">
-              Your story always ready.
-            </h1>
-            <p className="type-lead max-w-lg text-parichay-muted">
-              Create a personal intro page for the way you work, communicate, and want to be understood.
-            </p>
+    <div className="reader-gutter">
+      <div className="reading-column pt-8 sm:pt-12">
+        <h1 className="type-serif-title text-parichay-heading">Your Story, Always Ready.</h1>
+        <p className="type-lead mt-3 text-parichay-muted">
+          Write a short intro about how you work or what helps you feel understood. You choose what to share.
+        </p>
+        <div className="mt-6 mb-8">
+          <button
+            type="button"
+            ref={trigger}
+            aria-expanded={expanded}
+            aria-controls="sample-intro"
+            onFocus={preloadSample}
+            onPointerEnter={preloadSample}
+            onClick={() => setExpanded(!expanded)}
+            className="type-ui-label inline-flex min-h-11 scroll-mt-6 items-center gap-2 text-parichay-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Sample intro
+            <CaretDown size={16} className={expanded ? "rotate-180" : ""} aria-hidden="true" />
+          </button>
+          <div id="sample-intro" hidden={!expanded}>
+            {expanded && (
+              <Suspense fallback={<p role="status">Preparing your intro</p>}>
+                <SampleIntroShowcase />
+                <button type="button" onClick={collapse} className="type-ui-label mt-4 min-h-11 text-parichay-accent">
+                  Close sample
+                </button>
+              </Suspense>
+            )}
           </div>
-
-          <div className="flex w-full flex-col items-start gap-4 sm:w-auto sm:flex-row sm:items-center">
-            <SoftButton
-              size="md"
-              onClick={scrollToOnboarding}
-              onFocus={onManualIntentPreload}
-              onPointerEnter={onManualIntentPreload}
-              onTouchStart={onManualIntentPreload}
-              className="w-full sm:w-auto"
-            >
-              Create your intro
-            </SoftButton>
-            <SoftButton
-              variant="secondary"
-              size="md"
-              onClick={onLearnMore}
-              className="w-full sm:w-auto"
-            >
-              See how it works
-            </SoftButton>
-          </div>
-
-          <div className="flex min-w-0 items-start gap-3">
-            <ShieldCheck
-              size={20}
-              weight="light"
-              aria-hidden="true"
-              className="mt-0.5 shrink-0 text-parichay-muted"
-            />
-            <p className="type-caption min-w-0 text-wrap text-parichay-muted">No account needed.</p>
-          </div>
+          {!expanded && (
+            <figure>
+              <figcaption className="type-caption mb-1 text-parichay-muted">For someone close</figcaption>
+              <blockquote className="type-artifact-prose">“{__SAMPLE_EXCERPT__}”</blockquote>
+            </figure>
+          )}
         </div>
-
-        <SwitchboardSetup onStart={onStart} onManualIntentPreload={onManualIntentPreload} />
-      </section>
-
-      <BelowFold>
-        <SampleIntroShowcase onStart={onStart} onManualIntentPreload={onManualIntentPreload} />
-      </BelowFold>
+        <SwitchboardSetup {...props} />
+      </div>
     </div>
   );
 }

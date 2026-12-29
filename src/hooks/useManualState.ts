@@ -80,7 +80,7 @@ export function useManualState(initial: ManualState, restore: (draft: ManualStat
     importDraftJson(raw) {
       const parsed = parseManualStateBackup(raw);
       if (!parsed.state) return { ok: false, error: parsed.error };
-      if (manual.visibilityCounts.answeredCount && !window.confirm("Replace this intro with the saved draft? Unsaved changes will be lost.")) {
+      if (manual.visibilityCounts.answeredCount && !window.confirm("Replace this intro with the backup? You’ll lose unsaved changes.")) {
         return { ok: false, error: "Your current intro is unchanged." };
       }
       restore(parsed.state);

@@ -22,15 +22,16 @@ export interface ArtifactStudioPolicy {
   manual: ReturnType<ManualWorkspace["composeManual"]>;
   exportMode: ManualViewMode;
   sharedUrl: string;
+  reviewCounts: { included: number; privateCount: number; omitted: number };
   formatOptions: readonly ArtifactFormatOption[];
   toneOptions: readonly ArtifactToneOption[];
   isSectionExcluded: (sectionId: string) => boolean;
 }
 
 export const ARTIFACT_FORMAT_OPTIONS: readonly ArtifactFormatOption[] = [
-  { id: "full", label: "Full intro", description: "A complete version with all included sections." },
-  { id: "summary", label: "Summary intro", description: "A focused, shorter version for quick reading." },
-  { id: "private", label: "Private copy", description: "Local image and PDF with private answers. Omitted answers stay out." },
+  { id: "full", label: "Full intro", description: "All included answers in the sections you selected." },
+  { id: "summary", label: "Summary intro", description: "The first three selected sections that have included answers." },
+  { id: "private", label: "Private copy", description: "Save an image or PDF with included and private answers from selected sections. Omitted answers stay out." },
 ];
 
 export const ARTIFACT_TONE_OPTIONS: readonly ArtifactToneOption[] = [
@@ -45,8 +46,19 @@ export const ARTIFACT_TONE_OPTIONS: readonly ArtifactToneOption[] = [
 export function createArtifactStudioPolicy(workspace: ManualWorkspace): ArtifactStudioPolicy {
   const exportMode = workspace.artifactFormat === "private" ? "private" : "included";
   const manual = workspace.composeManual({ viewMode: exportMode });
+  // Private copy can cover more sections than the last public summary.
+  let included = manual.shareableCount;
+  let privateCount = manual.privateCount;
+  if (exportMode === "private") {
+    const selected = workspace.config.questions.filter(question =>
+      manual.sections.some(section => section.id === question.sectionId) && workspace.hasResponse(question.id)
+    );
+    included = selected.filter(question => workspace.getVisibility(question) === "share").length;
+    privateCount = selected.filter(question => workspace.getVisibility(question) === "private").length;
+  }
   return {
     manual,
+    reviewCounts: { included, privateCount, omitted: manual.answeredCount - included - privateCount },
     exportMode,
     sharedUrl: exportMode === "included" && manual.sections.length ? workspace.getShareUrl() : "",
     formatOptions: ARTIFACT_FORMAT_OPTIONS,

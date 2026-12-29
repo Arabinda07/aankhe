@@ -18,8 +18,11 @@ const answers = {
 };
 const draft = {
   mode: "talk", answers, updatedAt: "2024-08-03T12:00:00.000Z",
-  answerNotes: Object.fromEntries(Object.entries(answers).map(([id, value]) =>
-    [id, value + "Note. " + "We can take one question at a time. ".repeat(6)])),
+  answerNotes: {
+    ...Object.fromEntries(Object.entries(answers).map(([id, value]) =>
+      [id, value + "Note. " + "We can take one question at a time. ".repeat(id === "T_M_04" ? 80 : 18)])),
+    T_M_06: "NoteOnlyMark\n" + "x".repeat(180) + " EndMark",
+  },
   visibilityByQuestion: {
     T_M_01: "share", T_M_02: "share", T_M_03: "share", T_M_04: "private",
     T_M_05: "hide", T_M_07: "share", T_M_12: "share",
@@ -37,23 +40,51 @@ function checkContent(text, format) {
     assert.equal(compact.includes(marker.toLowerCase() + "note"), visible, marker + "Note");
   }
   assert.match(compact, /madewithparichay/);
-  assert.doesNotMatch(compact, /reviewsharing|yourintroisready|exportimage|copylink|editthisintro|sharedintropage|saveprivatefile|showqrcode|backtoanswers/);
+  assert.match(compact, /noteonlymarkx{180}endmark/);
+  assert.equal(compact.includes("privateanswer"), format === "private");
+  assert.doesNotMatch(compact, /reviewsharing|previewyourintro|saveimage|copylink|editacopy|sharedintropage|downloadbackup|showqrcode|backtoanswers/);
 }
 
 async function printPDF(page, format, name) {
+  await page.emulateMedia({ media: "print" });
+  const colors = await page.locator("html, body, #root, [data-print-root] article").evaluateAll(nodes =>
+    nodes.map(node => [getComputedStyle(node).backgroundColor, getComputedStyle(node).color]));
+  for (const pair of colors) {
+    assert.deepEqual(pair, ["rgb(251, 248, 241)", "rgb(43, 36, 35)"], "Print uses light paper and dark ink");
+  }
   if (engine !== "chromium") {
-    await page.emulateMedia({ media: "print" });
     checkContent(await page.locator("body").innerText(), format);
-    await page.emulateMedia({ media: "screen" });
+    await page.emulateMedia({ media: null });
     return;
   }
-  const path = `coverage/exports/${name}.pdf`;
-  await page.pdf({ path, format: "A4", printBackground: false });
+  const openings = await page.locator("[data-print-root] section").evaluateAll(sections =>
+    sections.map(section => {
+      const heading = section.firstElementChild.textContent;
+      const start = section.querySelector(".type-artifact-prose").textContent.slice(0, 24);
+      return (heading + start).replace(/\s/g, "");
+    }));
+  const size = page.viewportSize().width === 1024 ? "Letter" : "A4";
+  await page.emulateMedia({ media: null });
+  for (const printBackground of [true, false]) {
+    const path = `coverage/exports/${name}-${size}-${printBackground ? "on" : "off"}.pdf`;
+    await page.pdf({ path, format: size, printBackground });
+    checkPDF(path, format, openings);
+  }
+}
+
+function checkPDF(path, format, openings) {
   const text = execFileSync("pdftotext", ["-enc", "UTF-8", path, "-"], { encoding: "utf8", windowsHide: true });
   checkContent(text, format);
   const pages = text.trim().split("\f");
   assert.ok(pages.length >= 2 && pages.every(s => s.trim()), "Expected a multipage PDF without blank pages");
-  console.log(name, pages.length, "PDF pages");
+  for (const opening of openings) {
+    assert.ok(pages.some(page => page.replace(/\s/g, "").includes(opening)), "Detached section heading: " + opening);
+  }
+  if (format === "private") {
+    assert.match(pages.at(-1), /ClosingMarkNote[\s\S]*Made with Parichay/);
+    assert.doesNotMatch(text, /How to talk with me|demand or a diagnosis/);
+    assert.doesNotMatch(text, /Private answer\s*\f/);
+  }
 }
 
 async function savePNG(page, button, format, name) {
@@ -82,16 +113,22 @@ async function savePNG(page, button, format, name) {
       }
       return count;
     }
+    // Compare decoded pixels, since PNG metadata can vary between downloads.
+    const pixels = ctx.getImageData(0, 0, width, height).data;
     return {
+      digest: Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", pixels))),
       width, height, background, title: ink(40, 500), footer: ink(height - 275, 220),
       text: window.exportedText,
     };
   }, readFileSync(path).toString("base64"));
   checkContent(result.text, format);
   assert.ok(result.width >= 768 && result.height > 2500, "PNG must include the unclipped document");
+  assert.ok(result.width * result.height <= 16_000_000);
+  assert.equal(await page.locator("[data-exporting]").count(), 0);
   assert.ok(result.title > 100 && result.footer > 100, "PNG must have ink at both ends");
   assert.equal(result.background < 128, await page.locator("html.dark").count() === 1);
   console.log(name, result.width, "×", result.height, "PNG");
+  return result.digest;
 }
 
 test("print and image outputs use only the selected format on desktop and mobile", async t => {
@@ -101,7 +138,8 @@ test("print and image outputs use only the selected format on desktop and mobile
   const browser = await ({ chromium, firefox, webkit })[engine].launch();
   t.after(() => browser.close());
   const url = `http://127.0.0.1:${server.httpServer.address().port}/manual/talk`;
-  for (const width of [390, 1280]) {
+  const compositions = new Map();
+  for (const width of [390, 1024, 1440]) {
     for (const colorScheme of ["dark", "light"]) {
       const mobile = width < 640;
       const label = `${engine}-${width}-${colorScheme}`;
@@ -139,25 +177,32 @@ test("print and image outputs use only the selected format on desktop and mobile
         await page.getByText("Draft restored in Memory Mode.").waitFor();
         await button(mobile ? "Preview" : "Preview intro").click();
         assert.equal(await page.locator("html").getAttribute("data-theme-resolved"), colorScheme);
-        await page.getByRole("radio", { name: "What I see" }).click();
+        await page.getByRole("radio", { name: "Private view" }).click();
         await page.getByText(/PrivateMarkNote/).first().waitFor();
         await printPDF(page, "full", label + "-personal-preview");
         await button("Review sharing").last().click();
         for (const [format, title] of [["private", "Private copy"], ["summary", "Summary intro"], ["full", "Full intro"]]) {
           if (format === "full") await page.getByRole("radio", { name: /^Private copy/ }).click();
           await page.getByRole("radio", { name: new RegExp("^" + title) }).click();
-          await button("Continue to Send / Export").click();
+          await button(format === "private" ? "Save private copy" : "Continue to share or save").last().click();
           const name = label + "-" + format;
           const isPrivate = format === "private";
-          const image = button(isPrivate ? "Save private image" : "Save included image");
+          const image = button(isPrivate ? "Save private image" : "Save image");
           await image.waitFor();
+          if (isPrivate) {
+            assert.equal(await button(/Copy link|QR code|message|Turn on URL Mode/i).count(), 0);
+            assert.ok(await page.getByText(/Keep these files on your device/).isVisible());
+          }
           if (engine === "chromium") {
             const count = await page.evaluate(() => window.printCount);
-            await button(isPrivate ? "Print private copy" : "Print included PDF").click();
+            await button(isPrivate ? "Print private copy" : "Print or save PDF").click();
             assert.equal(await page.evaluate(() => window.printCount), count + 1);
           }
           await printPDF(page, format, name);
-          await savePNG(page, mobile && !isPrivate ? button("Export image") : image, format, name);
+          const pixels = await savePNG(page, image, format, name);
+          const key = colorScheme + format;
+          if (compositions.has(key)) assert.deepEqual(pixels, compositions.get(key), "PNG depends on viewport");
+          compositions.set(key, pixels);
           if (format !== "full") await button(mobile ? "Back to Review" : "Review sharing").click();
         }
         assert.equal(downloads, 3);

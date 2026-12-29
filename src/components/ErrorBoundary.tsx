@@ -4,16 +4,15 @@
  */
 
 import React from 'react';
-import { ShieldWarning } from '@phosphor-icons/react/dist/csr/ShieldWarning';
 import { SoftButton } from './SoftButton';
 
 interface Props {
   children: React.ReactNode;
+  fallback?: React.ReactNode;
 }
 
 interface State {
   hasError: boolean;
-  error?: Error;
 }
 
 export class ErrorBoundary extends React.Component<Props, State> {
@@ -23,45 +22,30 @@ export class ErrorBoundary extends React.Component<Props, State> {
     hasError: false
   };
 
-  public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+  public static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
   public componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('Uncaught error:', error, errorInfo);
   }
 
-  private handleReset = () => {
-    window.location.replace('/');
-  };
-
   public render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-parichay-bg p-6">
-          <div className="paper-card max-w-md w-full p-8 space-y-6 text-center">
-            <div className="space-y-2">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-parichay-danger-soft text-parichay-danger">
-                <ShieldWarning size={32} weight="light" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <h2 className="type-artifact-heading text-parichay-heading">Something went wrong</h2>
-              <p className="type-caption text-parichay-muted">
-                Something broke while putting your intro together.
-                Your data in the URL might be corrupted, or memory state failed.
-              </p>
-            </div>
-            <div className="pt-4 flex flex-col gap-3">
-              <SoftButton onClick={this.handleReset} variant="primary" className="w-full">
-                Reset and start over
-              </SoftButton>
-            </div>
+    if (!this.state.hasError) return this.props.children;
+
+    return this.props.fallback ?? (
+      <main className="reader-gutter py-12">
+        <div className="reading-column space-y-4">
+          <div role="alert" className="space-y-2">
+            <h1 className="type-serif-title-page">Parichay couldn’t open this page</h1>
+            <p className="type-body">Check your connection and try again. Reloading or going home clears any draft held only in this tab.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <SoftButton onClick={() => window.location.reload()}>Reload page</SoftButton>
+            <SoftButton variant="secondary" onClick={() => window.location.replace('/')}>Go home</SoftButton>
           </div>
         </div>
-      );
-    }
-
-    return this.props.children;
+      </main>
+    );
   }
 }

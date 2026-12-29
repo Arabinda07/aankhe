@@ -115,7 +115,7 @@ export const SAMPLE_US_STATE: ManualState = {
   updatedAt: new Date().toISOString(),
   onboarding: {
     recipient: "two of us",
-    misunderstanding: "what helps things go better",
+    misunderstanding: "what helps us get along",
     depth: "manual",
   },
   artifactFormat: "full",

@@ -64,7 +64,7 @@ export function BottomSheet({
               <motion.div
                 id={contentId}
                 className={cn(
-                  "fixed inset-x-0 bottom-0 z-[80] mx-auto max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-lg border border-parichay-border bg-parichay-surface p-5 pb-[calc(1.25rem+var(--safe-area-bottom))] text-parichay-text shadow-sm focus:outline-none",
+                  "fixed inset-x-0 bottom-0 z-[80] mx-auto max-h-[88dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-lg border border-parichay-border bg-parichay-surface p-5 pb-[calc(1.25rem+var(--safe-area-bottom))] text-parichay-text [overflow-wrap:anywhere] focus:outline-none",
                   className
                 )}
                 initial={{ y: prefersReducedMotion ? 0 : "100%" }}
@@ -87,9 +87,9 @@ export function BottomSheet({
                   <button
                     type="button"
                     aria-label="Close"
-                    className="absolute right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+                    className="absolute right-3 top-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
                   >
-                    <X size={20} weight="bold" aria-hidden="true" />
+                    <X size={20} aria-hidden="true" />
                   </button>
                 </Dialog.Close>
                 <div
@@ -99,12 +99,12 @@ export function BottomSheet({
                 >
                   <div className="h-1 w-12 rounded-full bg-parichay-border-strong" />
                 </div>
-                <div className="mb-6 space-y-2 text-center">
+                <div className="mb-5 space-y-2 pr-8">
                   <Dialog.Title className="type-reading-heading text-parichay-heading">
                     {title}
                   </Dialog.Title>
                   {description && (
-                    <Dialog.Description className="type-caption text-parichay-muted">
+                    <Dialog.Description className="sr-only">
                       {description}
                     </Dialog.Description>
                   )}

@@ -20,30 +20,12 @@ export interface AnswerInputProps {
   describedBy?: string;
 }
 
-/**
- * Shared Tailwind class string for the two-column choice grid layout
- * used by radioCards, multiSelectCards, and pairedChoice.
- */
-export const choiceGridClassName = "grid gap-3 md:grid-cols-[repeat(2,minmax(16rem,1fr))]";
+export const choiceGridClassName = "grid min-w-0 gap-1";
 
-/**
- * Produces the base class string for a choice card (radio or checkbox).
- */
-export function choiceClassName(checked: boolean, focusMode: "focus-within" | "focus-visible" = "focus-within") {
-  const base = "type-choice flex min-h-16 cursor-pointer items-center rounded-sm border px-4 py-3 text-left transition-all md:min-h-20 md:px-5 md:py-4";
-  const focusRing = focusMode === "focus-visible"
-    ? "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-    : "focus-within:outline-none focus-within:ring-2 focus-within:ring-parichay-focus focus-within:ring-offset-2";
-  const color = checked
-    ? "border-parichay-accent bg-parichay-accent-soft text-parichay-accent-dark"
-    : "border-parichay-paper-border bg-parichay-paper/70 text-parichay-text hover:border-parichay-border-strong hover:bg-parichay-paper-muted";
+export const choiceClassName = "type-choice flex w-full min-h-11 cursor-pointer items-center gap-3 py-2 text-left hover:text-parichay-accent has-[:checked]:text-parichay-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-parichay-focus";
 
-  return `${base} ${focusRing} ${color}`;
-}
+export const indicatorClassName = "size-5 shrink-0 cursor-pointer accent-parichay-accent";
 
-/**
- * Reusable fieldset wrapper for the choice grid.
- */
 export function ChoiceFieldset({
   labelledBy,
   describedBy,

@@ -3,111 +3,65 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ComposedManual, ComposedSection } from "../lib/schemaTypes";
-import { cn } from "../lib/utils";
-import { ModeId } from "../lib/schemaTypes";
 import { LockKey } from "@phosphor-icons/react/dist/csr/LockKey";
+import type { ComposedManual } from "../lib/schemaTypes";
 import { BrandIllustration } from "./BrandIllustration";
 
 interface ManualPreviewProps {
   manual: ComposedManual;
-  mode: ModeId;
-  className?: string;
+  titleLevel?: 1 | 2 | 3;
 }
 
-export function ManualPreview({ manual, mode, className }: ManualPreviewProps) {
+export function ManualPreview({ manual, titleLevel = 3 }: ManualPreviewProps) {
+  const Title = titleLevel === 1 ? "h1" : titleLevel === 2 ? "h2" : "h3";
+  const Heading = titleLevel === 1 ? "h2" : titleLevel === 2 ? "h3" : "h4";
+  const date = new Date(manual.updatedAt);
+
   return (
-    <div data-mode={mode} className={cn("manual-preview-shell [overflow-wrap:anywhere] bg-parichay-paper md:rounded-bezel-inner md:border md:border-parichay-paper-border p-8 md:p-14 lg:p-16 overflow-y-auto max-h-[100dvh]", className)}>
-      <div className="max-w-3xl mx-auto space-y-20 print:space-y-8">
-        {/* Header */}
-        <div className="space-y-6 border-b border-parichay-paper-border pb-16 print:pb-6 text-center">
-          <p className="type-eyebrow text-parichay-sandal">
-            {manual.subtitle}
-          </p>
-          <h1 className={cn("type-artifact-title text-parichay-heading")}>
-            {manual.title}
-          </h1>
-          <div className="type-meta flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-parichay-muted">
-            <span>For {manual.audience}</span>
-            <span>{new Date(manual.updatedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</span>
-          </div>
-        </div>
-
-        {manual.sections.length > 0 && manual.artifactFormat !== "summary" && (
-          <section className="mx-auto max-w-2xl space-y-5 py-4 text-center">
-            <h2 className="type-meta text-parichay-muted mb-5 text-center">CONTEXT</h2>
-            <div className="space-y-6">
-              <p className="type-artifact-prose text-parichay-text-soft">
-                {manual.recipientNote}
-              </p>
-              {manual.atAGlance && (
-                <p className="type-artifact-prose text-parichay-text-soft">
-                  {manual.atAGlance}
-                </p>
-              )}
-              {manual.recognitionSummaries.slice(1, 3).map((summary) => (
-                <p key={summary} className="type-artifact-prose text-parichay-text">
-                  {summary}
-                </p>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Sections */}
-        <div className="space-y-24 py-12 print:space-y-10 print:py-0 print:break-after-avoid empty:hidden">
-          {manual.sections.map((section: ComposedSection) => (
-            <section key={section.id} className="grid md:grid-cols-[1fr_2fr] gap-10 md:gap-16 items-start">
-              <div className="space-y-4 md:sticky md:top-8">
-                <h3 className="type-artifact-heading text-parichay-heading">
-                  {section.title}
-                </h3>
-                <p className="type-caption text-parichay-muted max-w-xs leading-relaxed">{section.description}</p>
-              </div>
-
-              <div className="space-y-6">
-                {section.details.length > 0 && (
-                  <div className="space-y-4">
-                    {section.details.map((detail, i) => (
-                      <div 
-                        key={i} 
-                        className={cn(
-                          "type-artifact-prose flex gap-3", 
-                          "text-parichay-text"
-                        )}
-                      >
-                        {detail.isPrivate && (
-                          <span className="shrink-0 mt-[0.3em] text-parichay-private" role="img" aria-label="Private answer" title="Private">
-                            <LockKey size={20} weight="light" />
-                          </span>
-                        )}
-                        <p>{detail.text}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </section>
-          ))}
-        </div>
-
-        {manual.sections.length === 0 && (
-          <div className="text-center py-20 space-y-5">
-            <BrandIllustration name="blank-artifact" className="mx-auto h-40 w-auto" />
-            <p className="type-artifact-prose text-parichay-text-soft">
-              {manual.answeredCount === 0
-                ? "Your intro will start taking shape here."
-                : "No answers appear in this view. Check your sections and the visibility of each answer."}
-            </p>
-          </div>
-        )}
-
-        <div className="pt-16 pb-8 print:pt-6 print:pb-0 print:break-inside-avoid border-t border-parichay-paper-border text-center">
-          <p className="type-meta text-parichay-muted/70">
-            Made with Parichay. No account. No database.
-          </p>
-        </div>
+    <article data-mode={manual.mode} className="manual-preview-shell reading-column text-parichay-text">
+      <Title className="type-artifact-title">{manual.title}</Title>
+      <div className="type-meta mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-parichay-muted">
+        <span>For {manual.audience}</span>
+        <span aria-hidden="true">·</span>
+        <time dateTime={manual.updatedAt}>
+          {date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
+        </time>
       </div>
-    </div>
+
+      {manual.sections.map(section => (
+        <section key={section.id} className="mt-8">
+          <div className="mb-3">
+            <Heading className="type-artifact-heading">{section.title}</Heading>
+          </div>
+          <div className="space-y-4">
+            {section.details.map((detail, i) => (
+              <p key={i} className="type-artifact-prose whitespace-pre-line">
+                {detail.isPrivate && (
+                  <span className="type-caption mb-1 flex items-center gap-1.5 text-parichay-private">
+                    <LockKey size={16} aria-hidden="true" />Private answer
+                  </span>
+                )}
+                {detail.text}
+              </p>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      {manual.recognitionSummaries.map(summary => (
+        <p key={summary} className="type-artifact-prose mt-10">{summary}</p>
+      ))}
+
+      {manual.sections.length === 0 && (
+        <div className="mt-8 space-y-4">
+          <BrandIllustration name="blank-artifact" className="h-24 w-auto" />
+          <p className="type-artifact-prose text-parichay-muted">
+            There’s nothing in this version yet. Check which sections and answers you’ve included.
+          </p>
+        </div>
+      )}
+
+      <p className="type-caption mt-10 text-parichay-muted">Made with Parichay.</p>
+    </article>
   );
 }

@@ -5,7 +5,7 @@ import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 import type React from "react";
 import { lazy, Suspense, useState } from "react";
-import { Link } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { HOME_PATH, HOW_IT_WORKS_PATH, PRIVACY_PATH } from "../lib/routes";
 import { BottomSheet } from "./primitives/BottomSheet";
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
@@ -23,6 +23,7 @@ interface MobileHeaderMenuProps {
 }
 
 export function MobileHeaderMenu({ open, onOpenChange, restoreFocus }: MobileHeaderMenuProps) {
+  const home = useLocation().pathname === HOME_PATH;
   const { isStandalone } = useInstallPrompt();
   const [isInstallSheetOpen, setIsInstallSheetOpen] = useState(false);
   const [shouldLoadInstallSheet, setShouldLoadInstallSheet] = useState(false);
@@ -47,23 +48,19 @@ export function MobileHeaderMenu({ open, onOpenChange, restoreFocus }: MobileHea
       >
         <div className="space-y-7">
           <nav aria-label="Mobile site navigation" className="grid gap-2">
-            <MenuLink to={HOME_PATH} label="Home" icon={<House size={20} weight="light" />} onClick={closeMenu} />
-            {!isStandalone && (
-              <>
-                <MenuLink to={HOW_IT_WORKS_PATH} label="How it works" icon={<Info size={20} weight="light" />} onClick={closeMenu} />
-                <MenuLink to={PRIVACY_PATH} label="Privacy" icon={<ShieldCheck size={20} weight="light" />} onClick={closeMenu} />
-              </>
-            )}
-            <MenuLink to="/#onboarding" label="Create intro" icon={<Plus size={20} weight="light" />} onClick={closeMenu} />
+            <MenuLink to={HOME_PATH} label="Home" icon={<House size={20} aria-hidden="true" />} onClick={closeMenu} />
+            <MenuLink to={HOW_IT_WORKS_PATH} label="How it works" icon={<Info size={20} aria-hidden="true" />} onClick={closeMenu} />
+            <MenuLink to={PRIVACY_PATH} label="Privacy" icon={<ShieldCheck size={20} aria-hidden="true" />} onClick={closeMenu} />
+            {!home && <MenuLink to="/#onboarding" label="Create your intro" icon={<Plus size={20} aria-hidden="true" />} onClick={closeMenu} />}
           </nav>
 
           {!isStandalone && (
             <button
               type="button"
               onClick={openInstallSheet}
-              className="type-ui-label inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-parichay-border bg-parichay-surface-soft px-4 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+              className="type-ui-label inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md px-1 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
             >
-              <DownloadSimple size={20} weight="light" aria-hidden="true" />
+              <DownloadSimple size={20} aria-hidden="true" />
               Install Parichay
             </button>
           )}
@@ -95,13 +92,13 @@ function MenuLink({
   onClick: () => void;
 }) {
   return (
-    <Link
+    <NavLink
       to={to}
       onClick={onClick}
-      className="type-ui-label inline-flex min-h-12 items-center gap-3 rounded-md border border-parichay-border bg-parichay-surface-soft px-4 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+      className="type-ui-label inline-flex min-h-12 items-center gap-3 aria-[current=page]:font-semibold aria-[current=page]:after:size-1.5 aria-[current=page]:after:bg-parichay-accent aria-[current=page]:after:border px-1 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
     >
       <span className="text-parichay-accent" aria-hidden="true">{icon}</span>
       {label}
-    </Link>
+    </NavLink>
   );
 }

@@ -12,8 +12,7 @@ export function ShortTextInput({ value, onChange, labelledBy, describedBy }: Ans
       type="text"
       value={typeof value === "string" ? value : ""}
       onChange={(e) => onChange(e.target.value)}
-      placeholder="Type your answer..."
-      className="type-answer-field w-full rounded-sm border border-parichay-paper-border bg-parichay-paper px-4 py-3 text-parichay-text shadow-sm transition-colors placeholder:text-parichay-muted/50 focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
+      className="type-answer-field scroll-my-6 w-full rounded-sm border border-parichay-border-strong bg-parichay-paper p-3 text-parichay-text transition-colors placeholder:text-parichay-muted focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
     />
@@ -26,9 +25,8 @@ export function TextareaInput({ value, onChange, labelledBy, describedBy }: Answ
     <textarea
       value={typeof value === "string" ? value : ""}
       onChange={(e) => onChange(e.target.value)}
-      placeholder="Type your answer..."
       rows={4}
-      className="type-answer-field w-full resize-none rounded-sm border border-parichay-paper-border bg-parichay-paper p-6 text-parichay-text shadow-sm transition-colors placeholder:text-parichay-muted/50 focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
+      className="type-answer-field scroll-my-6 w-full resize-none rounded-sm border border-parichay-border-strong bg-parichay-paper p-3 text-parichay-text transition-colors placeholder:text-parichay-muted focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
     />

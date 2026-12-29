@@ -71,11 +71,12 @@ export function useArtifactExport(
     }
   };
 
+  const currentCopy = sharedUrl && copy?.text.endsWith(sharedUrl) ? copy : null;
   return {
     isExporting,
     copied: copy?.ok === true && copy.text === sharedUrl,
-    copiedMessage: copy?.ok ? copy.text : "",
-    failedCopy: copy && !copy.ok && copy.text.endsWith(sharedUrl) ? copy.text : "",
+    copiedMessage: currentCopy?.ok ? currentCopy.text : "",
+    failedCopy: currentCopy && !currentCopy.ok ? currentCopy.text : "",
     exportError,
     exportAsImage,
     printManual: () => window.print(),

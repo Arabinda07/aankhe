@@ -15,6 +15,34 @@ const draft: ManualState = {
   visibilityByQuestion: {},
 };
 
+test("the shared sample keeps the writer’s words and ends with the selected answers", () => {
+  const manual = composeManual(SAMPLE_PERSONAL_STATE, { viewMode: "included" });
+  assert.equal(manual.title, "A little about me");
+  assert.deepEqual(manual.sections.map(section => section.title), [
+    "What helps me feel close", "How I communicate", "After a disagreement",
+  ]);
+  assert.deepEqual(manual.recognitionSummaries, []);
+  assert.deepEqual(manual.sections.flatMap(section => section.details.map(detail => detail.text)), [
+    "When I’m having a hard time, it helps if you give me space and stay nearby quietly.",
+    "When I want to feel close but find it hard to ask, I linger nearby or send something small instead of asking directly.",
+    "When something matters, it helps me to write first.",
+    "If I pause before replying, I am usually trying to give you a careful answer rather than pulling away.",
+    "It helps me to have time to settle, then come back to what happened. I also appreciate reassurance that we’re still okay.",
+  ]);
+});
+
+test("mutual support, scale direction and notes survive every tone", () => {
+  for (const tone of tones) {
+    const mutual = composeManual({ ...draft, tone, mode: "us", answers: { U_D_02: ["space"] } });
+    assert.equal(mutual.sections[0].details[0].text, "When one of us is struggling, it helps to give each other space.");
+    const note = "I usually need a pause. Please ask before assuming.";
+    const work = composeManual({ ...draft, tone, mode: "work", answers: { W_D_09: 4 }, answerNotes: { W_D_09: note } });
+    assert.deepEqual(work.sections[0].details.map(detail => detail.text), [
+      "How long it takes me to refocus after an interruption — 4 out of 5, from a quick reset to a slow one.", note,
+    ]);
+  }
+});
+
 test("every answer choice renders as prose in all six tones", () => {
   for (const { id: mode, questions } of Object.values(PROTOCOL_MANIFEST)) {
     for (const q of questions) {
@@ -34,7 +62,8 @@ test("every answer choice renders as prose in all six tones", () => {
           const text = manual.sections[0]?.details[0]?.text;
           const context = `${q.id} (${tone}, ${value}) → ${text}`;
           assert.ok(text?.includes(expected), context);
-          assert.match(text, /^[A-Z].*[.!?]$/, context);
+          if (text.includes("\n")) assert.ok(text.endsWith(expected), context);
+          else assert.match(text, /^[A-Z].*[.!?]$/, context);
           assert.doesNotMatch(text, /\bi\b|\b(?:both are true|neither fits)\b|\{answer\}|\w_\w|undefined|[.!?]\./, context);
           assert.doesNotMatch(text, /usually (?:may|often)|please calls|with I like|as the stakes|use talk|start with listen/i, context);
         }
@@ -67,7 +96,7 @@ test("summary starts with nonempty sections, including note-only responses, and 
   };
   const manual = composeManual(state, { viewMode: "included" });
   assert.deepEqual(manual.sections.map(s => s.id), ["tension", "rhythm"]);
-  assert.deepEqual(manual.sections[0].details, [{ text: "In my words: Let us try again.", isPrivate: false }]);
+  assert.deepEqual(manual.sections[0].details, [{ text: "Let us try again.", isPrivate: false }]);
   assert.deepEqual(manual.recognitionSummaries, composeManual({
     ...state, answers: { M_M_04: "recover" },
   }, { viewMode: "included" }).recognitionSummaries);
@@ -88,7 +117,7 @@ test("recognition uses only explicit, visible choices and never guesses from fre
     visibilityByQuestion: { W_M_09: "share" },
   };
   const included = composeManual(state, { viewMode: "included" });
-  assert.match(included.recognitionSummaries.join(" "), /direct communication/);
+  assert.deepEqual(included.recognitionSummaries, ["This intro is about what gets misread."]);
   const excluded = composeManual({ ...state, excludedSections: ["communication"] }, { viewMode: "included" });
   assert.deepEqual(excluded.recognitionSummaries, ["This intro is about what gets misread."]);
   assert.equal(excluded.shareableCount, 1);
@@ -109,7 +138,7 @@ test("recognition respects each question's meaning across all tones", () => {
       assert.deepEqual(manual.recognitionSummaries, ["This intro is about what gets misread."]);
     }
     const shared = composeManual({ ...SAMPLE_STATES_BY_MODE.us, tone }, { viewMode: "included" });
-    assert.match(shared.recognitionSummaries.join(" "), /We both appreciate direct communication/);
+    assert.deepEqual(shared.recognitionSummaries, ["This intro is about what helps us get along."]);
     assert.equal(shared.audience, "the two of us");
     assert.equal(composeManual({ ...SAMPLE_STATES_BY_MODE.talk, tone }).audience, "a hard conversation");
   }

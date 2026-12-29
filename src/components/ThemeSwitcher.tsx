@@ -29,7 +29,7 @@ export default function ThemeSwitcher({ children }: { children: ReactElement }) 
         <DropdownMenu.Content
           align="end"
           sideOffset={8}
-          className="z-50 min-w-40 rounded-md border border-parichay-border bg-parichay-surface p-1.5 shadow-[0_18px_48px_color-mix(in_oklch,var(--color-text)_12%,transparent)]"
+          className="z-50 min-w-40 rounded-md border border-parichay-border bg-parichay-surface p-1.5"
           aria-label="Choose theme"
         >
           <DropdownMenu.RadioGroup value={preference} onValueChange={(value) => setPreference(value as ThemePreference)}>
@@ -49,10 +49,10 @@ export default function ThemeSwitcher({ children }: { children: ReactElement }) 
                   )}
                 >
                   <span className="inline-flex items-center gap-2">
-                    <Icon size={16} weight="light" />
+                    <Icon size={16} aria-hidden="true" />
                     {option.label}
                   </span>
-                  {isSelected && <Check size={16} weight="bold" className="text-parichay-accent" />}
+                  {isSelected && <Check size={16} className="text-parichay-accent" aria-hidden="true" />}
                 </DropdownMenu.RadioItem>
               );
             })}

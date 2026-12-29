@@ -7,6 +7,7 @@ import { preview } from "vite";
 import LZString from "lz-string";
 import { createDefaultManualState, serializeManualStateBackup } from "../src/lib/manualWorkspace.ts";
 import { encodeState } from "../src/lib/stateCompression.ts";
+import { SAMPLE_PERSONAL_STATE } from "../src/lib/sampleState.ts";
 
 const engine = process.env.PLAYWRIGHT_BROWSER ?? "chromium";
 let server, browser, baseURL;
@@ -66,20 +67,131 @@ const button = (page, name) => page.getByRole("button", { name, exact: typeof na
 const click = (page, name) => button(page, name).last().click();
 const format = (page, name) => page.getByRole("radio", { name }).click();
 const review = page => click(page, "Review sharing");
-const send = page => click(page, "Continue to Send / Export");
-const input = page => page.getByPlaceholder("Type your answer...");
+const send = page => click(page, "Continue to share or save");
+const input = page => page.locator("[aria-labelledby^=question-]:is(input,textarea)");
 const upload = (page, state) => page.locator("input[type=file]").setInputFiles({
   name: "test.json", mimeType: "application/json", buffer: Buffer.from(serializeManualStateBackup(state)),
 });
 async function save(page) {
+  if (await button(page, "Draft backup").count()) await click(page, "Draft backup");
   const download = page.waitForEvent("download");
-  await click(page, "Save private file");
+  await click(page, "Download backup");
   return JSON.parse(await readFile(await (await download).path(), "utf8")).state;
 }
 async function fits(page) {
   const [full, viewport] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   assert.ok(full <= viewport, "Page width " + full + " exceeds " + viewport);
 }
+
+test("preview is independent of format and empty versions cannot advance", async t => {
+  const page = await open(t, "/manual/talk", 390);
+  const state = draft();
+  await upload(page, state);
+  await page.getByText("Draft restored in Memory Mode.").waitFor();
+  await click(page, "Preview");
+  await button(page, "Review sharing").first().waitFor();
+  assert.equal(await button(page, "Review sharing").count(), 1);
+  await format(page, /^Private view/);
+  assert.match(await page.locator("article:visible").innerText(), /note04/);
+  assert.doesNotMatch(await page.locator("[data-print-root]").innerText(), /note04|note05/);
+  await button(page, "Review sharing").press("Enter");
+  assert.ok(await page.getByRole("radio", { name: /^Full intro/ }).isChecked());
+  const summary = page.getByRole("status", { name: "Sharing summary" });
+  assert.match(await summary.innerText(), /5 included.*1 private.*1 omitted/s);
+  await format(page, /^Summary intro/);
+  assert.match(await summary.innerText(), /3 included.*1 private.*3 omitted/s);
+  await format(page, /^Private copy/);
+  assert.match(await summary.innerText(), /5 included.*1 private.*1 omitted/s);
+  await button(page, /Writing tone/).press("Enter");
+  const tones = page.getByRole("radiogroup", { name: "Writing tone" }).getByRole("radio");
+  assert.equal(await tones.count(), 6);
+  await tones.first().press("ArrowRight");
+  assert.ok(await tones.nth(1).isChecked());
+  await button(page, "Back to Preview").press("Enter");
+  await format(page, /^Shared view/);
+  assert.doesNotMatch(await page.locator("article:visible").innerText(), /note04|note05|note12/);
+  await review(page);
+  assert.ok(await page.getByRole("radio", { name: /^Private copy/ }).isChecked());
+  await button(page, /Writing tone/).press("Enter");
+  assert.ok(await tones.nth(1).isChecked());
+  await button(page, /Sections/).press("Enter");
+  const sections = page.getByRole("checkbox");
+  for (const section of await sections.all()) await section.press("Space");
+  assert.equal(await button(page, "Save private copy").count(), 0);
+  assert.match(await summary.innerText(), /0 included.*0 private.*7 omitted/s);
+  await format(page, /^Full intro/);
+  assert.equal(await button(page, "Continue to share or save").count(), 0);
+  await page.evaluate(() => document.documentElement.style.fontSize = "200%");
+  await page.setViewportSize({width: 320, height: 568});
+  await fits(page);
+  await sections.first().press("Space");
+  assert.ok(await button(page, "Continue to share or save").isEnabled());
+  await fits(page);
+});
+
+test("a private-only draft requires Private copy and has no public delivery actions", async t => {
+  const page = await open(t, "/manual/talk", 390);
+  const state = draft();
+  for (const id of Object.keys(state.answers)) state.visibilityByQuestion[id] = "private";
+  await upload(page, state);
+  await page.getByText("Draft restored in Memory Mode.").waitFor();
+  await click(page, "Preview");
+  await review(page);
+  for (const name of [/^Full intro/, /^Summary intro/]) {
+    await format(page, name);
+    assert.equal(await button(page, "Continue to share or save").count(), 0);
+    assert.doesNotMatch(await page.locator("[data-print-root]").textContent(), /marker|note0/);
+  }
+  await format(page, /^Private copy/);
+  await click(page, "Save private copy");
+  await button(page, "Save private image").waitFor();
+  assert.match(await page.locator("[data-print-root]").innerText(), /note04/);
+  assert.equal(await button(page, /Copy link|QR code|message|URL Mode/i).count(), 0);
+  assert.equal(new URL(page.url()).hash, "");
+});
+
+test("clearing the last answer restores focus and offers a way back", async t => {
+  const page = await open(t, "/manual/talk");
+  await input(page).fill("Only response");
+  await click(page, "Preview intro");
+  await review(page);
+  const details = button(page, /Review individual answers/);
+  await details.press("Enter");
+  const edit = page.locator("#edit-T_M_01");
+  await edit.press("Enter");
+  await page.locator("#answer-review-panel").locator("[aria-labelledby=review-T_M_01-label]").fill("");
+  await edit.press("Enter");
+  assert.ok(await details.evaluate(el => el === document.activeElement));
+  assert.equal(await button(page, "Continue to share or save").count(), 0);
+  await button(page, "Back to answers").press("Enter");
+  assert.equal(await input(page).inputValue(), "");
+});
+
+test("the shared manual opens directly on readable prose with one set of actions", async t => {
+  const page = await open(t, "/manual/me#s=" + encodeState(SAMPLE_PERSONAL_STATE));
+  const intro = page.locator("[data-shared-intro]");
+  const prose = intro.getByText(/give me space and stay nearby quietly/).first();
+  await prose.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
+  assert.equal(await button(page, "Edit a copy").count(), 1);
+  assert.equal(await page.getByRole("navigation", { name: "Intro builder" }).count(), 0);
+  assert.doesNotMatch(await intro.innerText(), /quiet as distance|enough time to finish the thought/);
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    const box = await prose.boundingBox();
+    assert.ok(box.y + 30 < page.viewportSize().height, "First line visible at " + width);
+    assert.ok(Math.abs(box.width - Math.min(608, width - (width === 320 ? 40 : 48))) < 1,
+      "Prose width at " + width + " was " + box.width);
+    await fits(page);
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => document.documentElement.style.fontSize = "200%");
+  await fits(page);
+  await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  await click(page, "Review & export");
+  await button(page, "Back to answers").waitFor();
+});
 
 test("summary, exclusions, recipient edits, clipboard and immediate privacy changes", async t => {
   const page = await open(t, "/manual/work?from=qa");
@@ -91,29 +203,36 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   assert.equal(await input(page).inputValue(), "marker01");
   await click(page, "Preview intro");
   await review(page);
-  await click(page, "Perspective");
+  await click(page, /Sections/);
+  await page.getByRole("checkbox", { name: "How I see it" }).uncheck();
   await format(page, /^Summary intro/);
   await click(page, "Back to answers");
+  await page.getByText("Draft backup", { exact: true }).click();
   const local = await save(page);
   assert.deepEqual(local.excludedSections, ["perspective"]);
   assert.deepEqual(local.answers, draft().answers);
   await click(page, "Preview intro");
   await review(page);
   await send(page);
-  const url = await page.getByLabel("Included link").inputValue();
+  assert.equal(await page.getByRole("textbox").count(), 0);
+  await click(page, "Copy link");
+  const url = await page.evaluate(() => window.copied);
   const payload = raw(url);
   assert.deepEqual(Object.values(payload.answers), ["marker01", "marker03", "marker07"]);
   assert.deepEqual(Object.values(payload.answerNotes), ["note01", "note03", "note07"]);
   assert.doesNotMatch(JSON.stringify(payload), /(?:marker|note)(?:02|04|05|12)/);
-  await click(page, "Copy share link");
-  assert.equal(await page.evaluate(() => window.copied), url);
+  assert.equal(await button(page, "Copy message + link").isVisible(), false);
+  await click(page, "Add a message");
+  await click(page, "No rush");
   await click(page, "Copy message + link");
-  assert.ok((await page.evaluate(() => window.copied)).endsWith("\n" + url));
+  assert.equal(await page.evaluate(() => window.copied), "I wrote this before we talk. There’s no rush to reply.\n" + url);
   assert.equal(page.url(), memory);
   await page.evaluate(() => window.denyCopy = true);
-  await click(page, "Copy share link");
+  await click(page, "Copy link");
   await page.getByText(/Copy failed. Select/).waitFor();
+  assert.equal(await page.getByRole("textbox").inputValue(), url);
   assert.equal(page.url(), memory);
+  await click(page, "URL Mode");
   await click(page, "Turn on URL Mode");
   assert.deepEqual(raw(page.url()), payload);
   assert.deepEqual(await page.evaluate(() => window.history.state), history);
@@ -121,8 +240,14 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   await format(page, /^Private copy/);
   assert.equal(raw(page.url()).artifactFormat, "summary");
   assert.deepEqual(raw(page.url()).answers, payload.answers);
+  await click(page, "Save private copy");
+  await button(page, "Turn off URL Mode").waitFor();
+  assert.equal(await page.getByRole("textbox").count(), 0);
+  assert.equal(await page.getByRole("alert").filter({ hasText: "Copy failed" }).count(), 0);
+  await review(page);
   await format(page, /^Full intro/);
-  await click(page, "Perspective");
+  await click(page, /Sections/);
+  await page.getByRole("checkbox", { name: "How I see it" }).check();
   assert.equal(Object.keys(raw(page.url()).answers).length, 5);
   await click(page, /Review individual answers/);
   const edit = page.locator("#edit-T_M_01");
@@ -130,10 +255,15 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   const radio = page.locator("article").filter({ has: edit }).getByRole("radio", { name: "Private" });
   await radio.click();
   assert.doesNotMatch(JSON.stringify(raw(page.url())), /marker01|note01/);
+  assert.match(await page.getByRole("status", { name: "Sharing summary" }).innerText(), /4 included.*2 private.*1 omitted/s);
   assert.ok(await radio.evaluate(el => el === document.activeElement));
   await edit.click();
   assert.ok(await edit.evaluate(el => el === document.activeElement));
   await send(page);
+  await page.evaluate(() => window.denyCopy = false);
+  await click(page, "Copy link");
+  assert.deepEqual(raw(await page.evaluate(() => window.copied)), raw(page.url()));
+  assert.doesNotMatch(await page.locator("[data-print-root]").innerText(), /marker01|note01/);
   await click(page, "Turn off URL Mode");
   assert.equal(page.url(), memory);
   assert.deepEqual(await page.evaluate(() => window.history.state), history);
@@ -142,7 +272,7 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   const reader = await open(t, url.replace("/talk#", "/work#"));
   await reader.locator("[data-shared-intro]").waitFor();
   assert.equal(reader.url(), url);
-  await click(reader, "Edit this intro");
+  await click(reader, "Edit a copy");
   await click(reader, "Preview intro");
   await review(reader);
   await format(reader, /^Full intro/);
@@ -160,29 +290,43 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
   await click(page, "Preview");
   await review(page);
   await send(page);
-  const link = await page.getByLabel("Included link").inputValue();
-  for (const width of [320,390,639,640]) {
+  await button(page, "Save image").first().waitFor();
+  const prose = page.locator("[data-print-root] section p").first();
+  for (const width of [320,390,639,640,943,944,1024]) {
     await page.setViewportSize({ width, height: 844 });
     await fits(page);
-    for (const name of ["Print included PDF", "Show QR code", "Copy message + link", "Turn on URL Mode"]) {
+    const body = await prose.boundingBox();
+    const print = await button(page, "Print or save PDF").boundingBox();
+    if (width < 944) assert.ok(print.y < body.y, "Delivery actions precede the document");
+    else assert.ok(body.width >= 560 && body.x + body.width + 48 <= print.x, "Room for prose and controls");
+    for (const name of ["Print or save PDF", "Show QR code", "Add a message", "URL Mode"]) {
       assert.ok(await button(page, name).isVisible(), name);
     }
-    const sticky = button(page, "Copy link");
-    assert.equal(await sticky.isVisible(), width < 640);
-    if (width < 640) assert.deepEqual(await sticky.evaluate(el => {
-      const style = getComputedStyle(el.parentElement);
-      return [style.position, style.bottom];
-    }), ["sticky","0px"]);
+    for (const name of ["Copy link", "Save image", "Print or save PDF"]) {
+      assert.equal(await button(page, name).count(), 1, name);
+    }
+    if (width === 390) assert.equal((await button(page, "Save image").boundingBox()).y, print.y);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => document.documentElement.style.setProperty("--safe-area-bottom", "34px"));
+  await button(page, "Back to sharing").press("Enter");
+  assert.equal(await page.evaluate(() => window.scrollY), 0);
+  assert.ok(await page.locator("h1[aria-current=step]").evaluate(el => el === document.activeElement));
+  await page.evaluate(() => HTMLCanvasElement.prototype.toDataURL = () => "data:,");
+  await click(page, "Save image");
+  await page.getByText(/Couldn’t save the image/).waitFor();
+  assert.ok(await button(page, "Print or save PDF").isEnabled());
   await click(page, "Copy link");
-  assert.equal(await page.evaluate(() => window.copied), link);
+  const link = await page.evaluate(() => window.copied);
+  assert.deepEqual(Object.values(raw(link).answers), ["marker01","marker02","marker03","marker07","marker12"]);
   assert.equal(new URL(page.url()).hash, "");
   await click(page, "Show QR code");
-  const qr = page.getByRole("dialog", { name: "Intro QR code" }).locator("svg").first();
+  const qr = page.getByRole("img", { name: "Intro QR code" });
   await qr.screenshot({ path: "coverage/sharing/" + engine + "-qr.png" });
   await writeFile("coverage/sharing/" + engine + "-qr.txt", link);
-  await page.keyboard.press("Escape");
+  await click(page, "Show QR code");
+  assert.equal(await qr.count(), 0);
+  await click(page, "URL Mode");
   await click(page, "Turn on URL Mode");
   await click(page, "Back to Review");
   await format(page, /^Summary intro/);
@@ -193,7 +337,7 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
   await page.locator("[data-shared-intro]").waitFor();
   assert.equal(page.url(), address);
   assert.doesNotMatch(await page.locator("main").innerText(), /marker(?:04|05|07|12)/);
-  await click(page, "Edit this intro");
+  await click(page, "Edit a copy");
   await input(page).fill(randomBytes(2400).toString("hex"));
   await click(page, "Preview");
   await review(page);
@@ -203,10 +347,15 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
   await fits(page);
 });
 
-test("invalid routes, hash navigation and unsaved work guards", async t => {
+test("invalid routes return to Home", async t => {
   const page = await open(t, "/missing");
   await page.waitForURL(baseURL);
-  await page.goto("/manual/talk?from=test#s=bad");
+  await page.getByRole("heading", { name: "Your Story, Always Ready." }).waitFor();
+  await page.getByRole("radio", { name: /^Work/ }).waitFor();
+});
+
+test("invalid links, hash navigation and unsaved work guards", async t => {
+  const page = await open(t, "/manual/talk?from=test#s=bad");
   await click(page, "Dismiss");
   const start = baseURL + "manual/talk?from=test";
   assert.equal(page.url(), start);
@@ -216,7 +365,7 @@ test("invalid routes, hash navigation and unsaved work guards", async t => {
   await input(page).waitFor();
   await page.goForward();
   await page.locator("[data-shared-intro]").waitFor();
-  await click(page, "Edit this intro");
+  await click(page, "Edit a copy");
   await input(page).fill("unsaved");
   for (const label of ["Privacy", "How it works", "Parichay home", "Exit intro"]) {
     const dialog = page.waitForEvent("dialog");
@@ -254,6 +403,30 @@ test("replacement can be cancelled, then a shorter same-mode draft starts at ste
 test("cancelled touch swipe stays in the builder, completed swipe exits", async t => {
   const page = await open(t, "/manual/talk", 390, "no-preference");
   const builder = page.locator("[data-manual-builder]");
+  if (engine === "chromium") {
+    await page.setViewportSize({ width: 390, height: 420 });
+    await builder.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, x, y) => session.send("Input.dispatchTouchEvent", {
+      type, touchPoints: x ? [{ x, y }] : [],
+    });
+    await touch("touchStart", 40, 110);
+    await touch("touchMove", 160, 110);
+    await touch("touchCancel");
+    await input(page).waitFor();
+    await touch("touchStart", 40, 300);
+    await touch("touchMove", 40, 200);
+    await touch("touchMove", 40, 100);
+    await touch("touchEnd");
+    await page.waitForFunction(() => scrollY > 0);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await touch("touchStart", 40, 110);
+    await touch("touchMove", 210, 110);
+    await touch("touchEnd");
+    await page.waitForURL(baseURL);
+    return;
+  }
   const swipe = cancel => builder.evaluate((el, cancel) => {
     const fire = (type, clientX) => el.dispatchEvent(new PointerEvent(type, {
       bubbles: true, pointerType: "touch", pointerId: 5, clientX, clientY: 120,
@@ -270,8 +443,10 @@ test("cancelled touch swipe stays in the builder, completed swipe exits", async 
 
 test("landing samples support keyboard selection and narrow screens", async t => {
   const page = await open(t, "/", 320);
-  await page.getByRole("heading", { name: "Your story always ready." }).waitFor();
-  await page.keyboard.press("End");
+  await page.getByRole("heading", { name: "Your Story, Always Ready." }).waitFor();
+  const trigger = button(page, "Sample intro");
+  await page.getByRole("radio", { name: /^Hard conversation/ }).click();
+  await trigger.press("Enter");
   const scenarios = page.getByRole("group", { name: "Sample scenario" }).getByRole("button");
   await scenarios.first().waitFor();
   const views = page.getByRole("group", { name: "Sample visibility view" }).getByRole("button");
@@ -283,10 +458,15 @@ test("landing samples support keyboard selection and narrow screens", async t =>
     const included = await page.locator("main").innerText();
     await views.last().tap();
     assert.notEqual(await page.locator("main").innerText(), included);
+    assert.ok(await page.locator(".manual-preview-shell").getByText("Private answer").count() > 0);
     await fits(page);
     await views.first().tap();
+    assert.equal(await page.locator(".manual-preview-shell").getByText("Private answer").count(), 0);
   }
-  await click(page, /^Start a .* intro$/);
-  await page.locator("[data-manual-builder]").waitFor();
+  await click(page, "Close sample");
+  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+  assert.ok(await trigger.evaluate(el => el === document.activeElement && el.getBoundingClientRect().top >= 0));
+  assert.ok(await page.getByRole("radio", { name: /^Hard conversation/ }).isChecked());
+  assert.equal(await page.locator(".manual-preview-shell").count(), 0);
   await fits(page);
 });

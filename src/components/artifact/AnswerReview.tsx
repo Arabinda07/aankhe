@@ -45,10 +45,10 @@ export function AnswerReview({ workspace }: AnswerReviewProps) {
   // Pin each editor until Done so a visibility change cannot unmount a focused input.
   const [editing, setEditing] = useState<Record<string, Visibility>>({});
   const restoreFocus = useRef<string | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+
   useLayoutEffect(() => {
     if (!restoreFocus.current) return;
-    (document.getElementById(restoreFocus.current) ?? heading.current)?.focus();
+    (document.getElementById(restoreFocus.current) ?? document.getElementById("answer-review-trigger"))?.focus();
     restoreFocus.current = null;
   }, [editing]);
   const answeredQuestions = workspace.config.questions.filter(({ id }) =>
@@ -56,17 +56,10 @@ export function AnswerReview({ workspace }: AnswerReviewProps) {
   );
 
   return (
-    <section className="space-y-6 rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
-      <div className="space-y-2">
-        <h3 ref={heading} tabIndex={-1} className="type-panel-title text-parichay-heading">Review answers before sharing</h3>
-        <p className="type-caption max-w-2xl text-parichay-muted">
-          Check what is included, what stays private, and what is omitted before you send anything.
-        </p>
-      </div>
-
+    <section id="answer-review-panel">
       {answeredQuestions.length === 0 ? (
-          <p className="type-body rounded-sm border border-parichay-paper-border bg-parichay-paper p-4 text-parichay-muted">
-          Your intro will start taking shape here.
+        <p className="type-body text-parichay-muted">
+          Go back to your answers to add one.
         </p>
       ) : (
         <div className="space-y-6">
@@ -74,42 +67,33 @@ export function AnswerReview({ workspace }: AnswerReviewProps) {
             const groupQuestions = answeredQuestions.filter((question) =>
               (editing[question.id] ?? workspace.getVisibility(question)) === group.id
             );
+            if (!groupQuestions.length) return null;
             return (
-              <div key={group.id} className="space-y-3 border-t border-parichay-border pt-5 first:border-t-0 first:pt-0">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h4 className="type-ui-label text-parichay-heading">{group.title}</h4>
-                    <p className="type-caption text-parichay-muted">{group.description}</p>
-                  </div>
-                  <span className="type-tabular type-caption text-parichay-muted">{groupQuestions.length}</span>
+              <div key={group.id} className="space-y-3">
+                <div>
+                  <h3 className="type-reading-heading">{group.title}</h3>
+                  <p className="type-caption text-parichay-muted">{group.description}</p>
                 </div>
-                {groupQuestions.length === 0 ? (
-                  <p className="type-caption rounded-sm border border-parichay-paper-border bg-parichay-paper-muted px-3 py-2 text-parichay-muted">
-                    No answers here.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {groupQuestions.map((question) => (
-                      <div key={question.id}>
-                        <ReviewAnswer
-                          question={question}
-                          workspace={workspace}
-                          isEditing={Boolean(editing[question.id])}
-                          onToggleEdit={() => {
-                            const next = { ...editing };
-                            if (next[question.id]) {
-                              delete next[question.id];
-                              restoreFocus.current = `edit-${question.id}`;
-                            } else {
-                              next[question.id] = group.id;
-                            }
-                            setEditing(next);
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <div className="space-y-6">
+                  {groupQuestions.map(question => (
+                    <ReviewAnswer
+                      key={question.id}
+                      question={question}
+                      workspace={workspace}
+                      isEditing={Boolean(editing[question.id])}
+                      onToggleEdit={() => {
+                        const next = { ...editing };
+                        if (next[question.id]) {
+                          delete next[question.id];
+                          restoreFocus.current = `edit-${question.id}`;
+                        } else {
+                          next[question.id] = group.id;
+                        }
+                        setEditing(next);
+                      }}
+                    />
+                  ))}
+                </div>
               </div>
             );
           })}
@@ -137,12 +121,12 @@ function ReviewAnswer({
   const helperId = question.helperText ? `review-${question.id}-helper` : undefined;
 
   return (
-    <article className="space-y-4 rounded-sm border border-parichay-paper-border bg-parichay-paper p-4 [overflow-wrap:anywhere]">
+    <article className="space-y-2 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h5 id={labelId} className="type-body font-semibold text-parichay-heading">
+          <h4 id={labelId} className="type-ui-label">
             {question.label}
-          </h5>
+          </h4>
           {question.helperText && (
             <p id={helperId} className="type-caption text-parichay-muted">
               {question.helperText}
@@ -153,10 +137,10 @@ function ReviewAnswer({
           type="button"
           id={`edit-${question.id}`}
           onClick={onToggleEdit}
-          className="type-ui-label flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border bg-parichay-control px-3 py-1.5 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+          className="type-ui-label flex min-h-11 items-center gap-2 text-parichay-accent"
           aria-expanded={isEditing}
         >
-          <PencilSimple size={16} weight="light" />
+          <PencilSimple size={16} aria-hidden="true" />
           {isEditing ? "Done" : "Edit answer"}
         </button>
       </div>
@@ -174,9 +158,9 @@ function ReviewAnswer({
             value={note}
             onChange={(event) => workspace.updateAnswerNote(question.id, event.target.value)}
             rows={2}
-            placeholder="Optional nuance"
-            className="type-body w-full resize-none rounded-sm border border-parichay-paper-border bg-parichay-paper-muted p-4 text-parichay-text placeholder:text-parichay-muted/60 transition-colors focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
-            aria-label={`Optional nuance for ${question.label}`}
+            placeholder="Optional note"
+            className="type-answer-field w-full resize-y rounded-sm border border-parichay-border-strong bg-parichay-paper-muted p-4 text-parichay-text placeholder:text-parichay-muted transition-colors focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
+            aria-label={`Optional note for ${question.label}`}
           />
           <ReviewVisibility
             questionId={question.id}
@@ -186,8 +170,8 @@ function ReviewAnswer({
         </div>
       ) : (
         <div className="space-y-3">
-          {value !== undefined && <p className="type-body text-parichay-text">{formatAnswer(value, question)}</p>}
-          {note && <p className="type-caption text-parichay-muted">In my words: {note}</p>}
+          {value !== undefined && <p className="type-artifact-prose whitespace-pre-line">{formatAnswer(value, question)}</p>}
+          {note && <p className="type-artifact-prose whitespace-pre-line text-parichay-muted">Note: {note}</p>}
           <VisibilityBadge visibility={visibility} />
         </div>
       )}
@@ -211,21 +195,21 @@ function ReviewVisibility({
         value={visibility}
         onValueChange={(value) => onVisibilityChange(value as Visibility)}
         aria-labelledby={`review-visibility-${questionId}-label`}
-        className="flex w-full flex-wrap gap-2 rounded-sm border border-parichay-border bg-parichay-control-selected p-1 sm:w-fit"
+        className="flex w-full flex-wrap gap-x-5"
       >
         {[
-          { id: "share" as const, label: "Share", icon: <Eye size={16} weight={visibility === "share" ? "fill" : "light"} /> },
-          { id: "private" as const, label: "Private", icon: <LockKey size={16} weight={visibility === "private" ? "fill" : "light"} /> },
-          { id: "hide" as const, label: "Hide", icon: <EyeSlash size={16} weight={visibility === "hide" ? "fill" : "light"} /> },
+          { id: "share" as const, label: "Share", icon: <Eye size={16} weight={visibility === "share" ? "fill" : "regular"} aria-hidden="true" /> },
+          { id: "private" as const, label: "Private", icon: <LockKey size={16} weight={visibility === "private" ? "fill" : "regular"} aria-hidden="true" /> },
+          { id: "hide" as const, label: "Hide", icon: <EyeSlash size={16} weight={visibility === "hide" ? "fill" : "regular"} aria-hidden="true" /> },
         ].map((option) => (
           <RadioGroup.Item
             key={option.id}
             value={option.id}
             className={cn(
-              "type-ui-label min-h-11 flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-sm border border-transparent px-3 py-1.5 transition-all sm:flex-none",
+              "type-ui-label min-h-11 flex items-center gap-2",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
               visibility === option.id
-                ? "border-parichay-border bg-parichay-control text-parichay-text shadow-sm"
+                ? "text-parichay-accent"
                 : "text-parichay-muted hover:bg-parichay-control-hover hover:text-parichay-text"
             )}
           >
@@ -240,13 +224,13 @@ function ReviewVisibility({
 
 function VisibilityBadge({ visibility }: { visibility: Visibility }) {
   const details = {
-    share: { label: "Share", icon: <Eye size={16} weight="light" /> },
-    private: { label: "Private", icon: <LockKey size={16} weight="light" /> },
-    hide: { label: "Omitted", icon: <EyeSlash size={16} weight="light" /> },
+    share: { label: "Share", icon: <Eye size={16} aria-hidden="true" /> },
+    private: { label: "Private", icon: <LockKey size={16} aria-hidden="true" /> },
+    hide: { label: "Omitted", icon: <EyeSlash size={16} aria-hidden="true" /> },
   }[visibility];
 
   return (
-    <span className="type-caption inline-flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border bg-parichay-paper-muted px-3 py-1.5 text-parichay-muted">
+    <span className="type-caption inline-flex items-center gap-2 text-parichay-muted">
       {details.icon}
       {details.label}
     </span>

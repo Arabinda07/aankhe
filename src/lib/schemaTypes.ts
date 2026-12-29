@@ -101,11 +101,9 @@ export interface ComposedManual {
   id: string;
   mode: ModeId;
   title: string;
-  subtitle: string;
   audience: string;
   artifactFormat: ArtifactFormat;
   tone: TonePreference;
-  recipientNote: string;
   atAGlance: string;
   recognitionSummaries: string[];
   sections: ComposedSection[];

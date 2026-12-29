@@ -1,10 +1,8 @@
 import { useThemePreference } from "../hooks/useThemePreference";
 import { cn } from "../lib/utils";
 
-export type IllustrationName = "blank-artifact" | "install-prompt" | "privacy-page" | "how-it-works";
-
 interface BrandIllustrationProps {
-  name: IllustrationName;
+  name: "blank-artifact";
   className?: string;
   alt?: string;
 }
@@ -15,6 +13,8 @@ export function BrandIllustration({ name, className, alt = "" }: BrandIllustrati
 
   return (
     <img
+      key={resolvedTheme}
+      onError={event => { if (isDecorative) event.currentTarget.hidden = true; }}
       src={`/illustrations/${resolvedTheme}/${name}.svg`}
       alt={alt}
       aria-hidden={isDecorative ? "true" : undefined}

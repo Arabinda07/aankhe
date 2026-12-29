@@ -1,8 +1,10 @@
 # Product
 
-## Register
+<!-- impeccable:product-schema 1 -->
 
-product
+## Platform
+
+web
 
 ## Users
 
@@ -23,6 +25,28 @@ The current UI is organized around four starting points:
 
 Success means the user can name important context once, control what leaves the page, and send something that feels useful in a real relationship.
 
+## Positioning
+
+Controlled disclosure: write the real answer, then decide what leaves the page. Every answer is marked Share, Private, or Hide, and there is no account, database, or server copy behind it.
+
+## Operating Context
+
+People arrive before or during a real relationship moment: a talking stage, a new friendship, a roommate or collaborator, a long partnership, or a hard conversation. They answer guided questions, review what is included, then send the result.
+
+The finished intro leaves the browser as a share link, QR code, image, or PDF. The recipient opens a shared link in their own browser without an account.
+
+## Capabilities and Constraints
+
+- Client-side only: no backend, database, accounts, server persistence, or analytics.
+- Memory Mode keeps the draft in the open tab. Copying a share link leaves this setting unchanged.
+- URL Mode updates the address fragment as you edit. Browser history may retain included answers.
+- Share answers in selected sections may appear in links, QR codes, images, and PDFs.
+- Private answers never enter a shared URL. Only a deliberate private copy can put them in a local image or PDF.
+- Hide answers are left out of previews, links, images, and PDFs.
+- A downloaded JSON backup contains the whole draft, including private and omitted answers.
+- Only the theme preference uses localStorage.
+- The product is free.
+
 ## Brand Relationship
 
 Parichay is a sibling brand to Reflections. Both share calm, human, privacy-first principles. Parichay is distinct as a structured intro-page studio, not a journal, diary, sanctuary, mood tracker, insight dashboard, HR assessment, chatbot, AI product, or therapy product.
@@ -37,7 +61,7 @@ For Gen Z and Millennial relationship use, the product should feel emotionally p
 
 ## Canonical Language
 
-Use these product terms consistently: intro, intro page, manual, answer, visibility, Share, Private, Hide, included, private, omitted, artifact, memory only, save in link, share link, QR code, export, sample intro.
+Use these product terms consistently: intro, intro page, manual, answer, visibility, Share, Private, Hide, included, private, omitted, artifact, Memory Mode, URL Mode, share link, QR code, export, sample intro.
 
 Controls may say `Share`, `Private`, and `Hide`. Explanatory copy should prefer `included`, `private`, and `omitted`.
 
@@ -49,7 +73,13 @@ Avoid clinical healthcare styling, manipulative coaching patterns, generic SaaS 
 
 Avoid copy that says or implies diagnosis, healing, scoring, optimization, magic, unlocking, AI authority over the user's identity, or personality typing.
 
-## Design Principles
+## Evidence on Hand
+
+- Sample intro content: `src/lib/sampleState.ts`. It is an example, not a real user.
+- Brand and illustration assets: `public/` and `docs/brand/source/`.
+- No testimonials, user numbers, case studies, or press exist yet. Do not invent or imply any.
+
+## Product Principles
 
 - Privacy is visible and understandable at every step.
 - The product should lower emotional friction, not add ceremony.

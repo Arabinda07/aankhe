@@ -10,17 +10,7 @@ Brand-level rules live in `docs/brand/`.
 
 ### Colors
 
-- `parichay-bg`: warm paper background, defined in OKLCH.
-- `parichay-surface`: soft panel surface, tinted instead of pure white.
-- `parichay-surface-soft`: interaction states and highlights.
-- `parichay-text`: deep warm ink.
-- `parichay-muted`: secondary warm text, tuned for WCAG AA contrast.
-- `parichay-border`: gentle dividers.
-- `parichay-accent`: darker terracotta primary accent, tuned for WCAG AA with `parichay-on-accent`.
-- `parichay-accent-dark`: deep contrast variation.
-- `parichay-on-accent`: warm light text on primary accent surfaces.
-- `parichay-sage`, `parichay-clay`, `parichay-oat`: supporting warmth and trust accents.
-- `parichay-success`, `parichay-warning`, `parichay-danger`: semantic status colors expressed as Parichay tokens, not default Tailwind colors.
+Use the semantic roles in [the design map](../DESIGN.md). In `src/index.css`, `--parichay-page` sets the background and `--parichay-text` and `--parichay-text-muted` set the ink. Use `--parichay-border-strong` for input boundaries and `--parichay-focus` for keyboard focus. Reserve `--parichay-control-selected` for selection.
 
 ### Typography
 
@@ -31,23 +21,25 @@ Brand-level rules live in `docs/brand/`.
 - Use Source Serif 4 for reflective prompts, answer fields, artifact titles, and manual prose.
 - Use Geist Mono only for technical/privacy microcopy such as URL hashes, timestamps, export metadata, and local-only technical details.
 
+### Spacing and layout
+
+Use Tailwind spacing utilities. At a 16px root, allow 8–12px within a group, 16px between paragraphs, 24px between groups and 32–48px between sections. Use one `reader-gutter` around a centered `reading-column`. See [the design map](../DESIGN.md) for type sizes and reading rhythm.
+
+On Share or save, stack controls above the document until the container has 56rem available. Above that threshold, reserve 18rem for controls and a 3rem gap. This leaves 35–38rem for the manual. Keep one set of actions and a return link at the end of long shareable documents.
+
 ### Interaction Standards
 
-- **Wait Time:** 150-250ms for small interactions, 300-500ms for screen transitions.
-- **Controls:** Scale inputs, soft selection chips, and segmented buttons should expose selected state semantically.
+- **Motion** Keep control feedback brief (150–200ms) and respect reduced motion.
+- **Controls:** Scale inputs, choice rows and segmented buttons should expose selected state semantically.
 - **Targets:** Touch and navigation controls are at least 44px in their interactive dimension.
 - **Elevation:** Shadows are avoided when possible. Surface layers are distinguished by 1px borders or subtle color shifts.
 - **Focus:** Focus indicators must stay visible and high contrast.
 
 ## Component Standards
 
-### Mode Cards
+### Setup and answer choices
 
-Wide, simple layouts summarizing the intent. Use clear borders and direct actions.
-
-### Multi-Select And Option Chips
-
-Use large, tappable `<button>` elements wrapped in flex layouts. Border and text states should communicate selection before heavy background fills.
+Use native radios for a single choice and checkboxes for multiple choices. Make the entire label tappable. Keep checked indicators and keyboard focus visible in both themes.
 
 ### Visibility Controls
 
@@ -55,14 +47,11 @@ Use icon plus text to state exactly what will be included, private, or omitted. 
 
 ### Storage Mode Controls
 
-Copy must explain the consequence:
-
-- Memory only: answers stay in browser memory.
-- Save in link: answers are encoded into the URL.
+Explain the difference between copying a link and switching to URL Mode. Follow [the product privacy rules](../PRODUCT.md#capabilities-and-constraints) for links, private copies and full draft backups.
 
 ### Artifact Canvas
 
-Use generous padding and a centered document column. The artifact should feel like a readable manual, not a dashboard report.
+Use a 38rem reading column. Keep headings above the prose and the document on uninterrupted paper. Follow DESIGN.md for current type and spacing.
 
 ## Clutter Rules
 

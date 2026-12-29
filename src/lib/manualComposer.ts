@@ -9,7 +9,6 @@ import type {
   ComposedSection,
   ComposedSectionDetail,
   ManualState,
-  ModeId,
   Question,
   TonePreference,
 } from "./schemaTypes";
@@ -49,31 +48,28 @@ export function composeManual(
         const answer = formatAnswer(question, value);
         const template = question.manualTemplate || `${question.label} {answer}`;
         details.push({
-          text: renderAnswer(template, answer, tone, question === visibleQuestions[0]),
+          text: renderAnswer(template, answer, tone),
           isPrivate,
         });
       }
-      const note = state.answerNotes?.[question.id]?.trim();
-      if (note) {
-        const prefix = tone === "professional" ? "Additional context" :
-          tone === "direct" || tone === "shorter" ? "Note" : "In my words";
-        details.push({ text: `${prefix}: ${note}`, isPrivate });
-      }
+      const note = state.answerNotes?.[question.id];
+      if (note?.trim()) details.push({ text: note, isPrivate });
     }
     if (details.length) composedSections.push({ ...section, details });
   }
 
-  const recognitionSummaries = buildRecognitionSummaries(state, visibleQuestions);
+  const topic = state.onboarding?.misunderstanding;
+  const recognitionSummaries = topic && composedSections.length && artifactFormat !== "summary" &&
+    !composedSections.some(section => section.title.toLowerCase() === topic.toLowerCase())
+    ? [`This intro is about ${topic}.`] : [];
   return {
     id: `manual-${state.mode}-${state.updatedAt}`,
     updatedAt: state.updatedAt,
     mode: state.mode,
     title: titleForFormat(config.name, artifactFormat),
-    subtitle: config.label,
     audience: audienceFor(state),
     artifactFormat,
     tone,
-    recipientNote: buildRecipientNote(artifactFormat, tone, state.mode),
     atAGlance: recognitionSummaries[0] || "",
     recognitionSummaries,
     sections: composedSections,
@@ -84,6 +80,7 @@ export function composeManual(
 function formatAnswer(question: Question, value: ManualState["answers"][string]): string {
   if (Array.isArray(value)) {
     const labels = value.map((item) => formatSingleAnswer(question, item));
+    if (question.id === "M_M_03") return labels.join(" ").replace(". I appreciate", ". I also appreciate");
     if (labels.length === 1) return labels[0];
     if (labels.length === 2) return labels.join(" and ");
     if (labels.length > 2) return `${labels.slice(0, -1).join(", ")}, and ${labels[labels.length - 1]}`;
@@ -119,88 +116,20 @@ function titleForFormat(baseTitle: string, format: ArtifactFormat): string {
   return baseTitle;
 }
 
-function buildRecipientNote(
-  format: ArtifactFormat,
-  tone: TonePreference,
-  mode: ModeId
-): string {
-  if (tone === "warmer") {
-    return "This is not a demand or a diagnosis. It is shared context so we can understand each other with less guessing and more care.";
-  }
-  if (tone === "direct") {
-    return "This is practical context on how I operate so we do not have to guess or start from zero.";
-  }
-  if (tone === "professional" || mode === "work") {
-    return "This is not a demand or a diagnosis. It is working context: a straightforward way to collaborate with me without starting from zero.";
-  }
-  if (format === "summary") {
-    return "This is a short context note: the essentials for understanding me without starting from zero.";
-  }
-  return "This is not a demand or a diagnosis. It is context: a way to understand me without making me start from zero.";
-}
-
 // Change only the generated framing. Notes and answers can contain multiple sentences.
-function renderAnswer(template: string, answer: string, tone: TonePreference, first: boolean): string {
+function renderAnswer(template: string, answer: string, tone: TonePreference): string {
   if (tone === "shorter") {
-    template = template.replace(". Please ask before assuming.", ".")
-      .replace("My main goal for this conversation is", "My goal is")
-      .replace("When something matters, I process best when I can", "I process best when I can");
+    template = template.replace("When something matters, it helps me to", "It helps me to")
+      .replace("My main goal for this conversation is", "My goal is");
   } else if (tone === "direct") {
-    template = template.replace(/^Please (\w)/, (_, letter: string) => letter.toUpperCase())
-      .replace("I usually need", "I need")
-      .replace("I tend to ", "I ");
+    template = template.replace(", please ", ", ").replace("My main goal for this conversation is", "My goal is");
   } else if (tone === "softer") {
-    template = template.replace(/^Please /, "It would help if you could ")
-      .replace("we should ", "we could ")
-      .replace(/^My request is /, "I would appreciate ");
-    if (first && !template.startsWith("It would help")) template = `I hope this helps. ${template}`;
-  } else if (tone === "professional" && first) {
-    template = `I value clarity and follow-through. ${template}`;
+    template = template.replace(", please ", ", it would help if you could ")
+      .replace("My main goal for this conversation is", "My hope is");
   } else if (tone === "warmer") {
-    template = template.replace(/^Please /, "It means a lot when you ");
-    if (first) template = `Thank you for taking the time to read this. ${template}`;
+    template = template.replace(", please ", ", it helps me when you ");
   }
 
   if (/[.!?…]["'”’)]?\s*$/u.test(answer)) template = template.replace("{answer}.", "{answer}");
   return template.replace("{answer}", () => answer);
-}
-
-function buildRecognitionSummaries(
-  state: ManualState,
-  visibleQuestions: Question[]
-): string[] {
-  if (!visibleQuestions.length || state.artifactFormat === "summary") return [];
-  // Different questions reuse choices like "space" and "pause" with unrelated meanings.
-  const selected = (id: string, choice: string) => {
-    if (!visibleQuestions.some(q => q.id === id && q.options)) return false;
-    const answer = state.answers[id];
-    return Array.isArray(answer) ? answer.includes(choice) : answer === choice;
-  };
-  const summaries: string[] = [];
-
-  if (state.onboarding?.misunderstanding) {
-    summaries.push(`This intro is about ${state.onboarding.misunderstanding}.`);
-  }
-
-  if (selected("U_M_02", "direct_honesty") && selected("U_M_02", "time_to_respond")) {
-    summaries.push("We both appreciate direct communication and time to respond.");
-  } else if (
-    (selected("W_M_02", "direct_private") && selected("W_M_01", "pre_read")) ||
-    (selected("M_D_03", "Tell me plainly") &&
-      (selected("M_M_10", "write_first") || selected("M_M_10", "pause") || selected("M_D_10", "time_to_reply")))
-  ) {
-    summaries.push("I appreciate direct communication and may need time to think before responding.");
-  } else if (selected("M_D_10", "time_to_reply") || selected("M_M_10", "pause")) {
-    summaries.push("It helps when people give me room to respond at my own pace.");
-  } else if (selected("W_M_02", "context_first") || selected("W_M_01", "pre_read") || selected("W_M_03", "clear_brief")) {
-    summaries.push("Clear context helps me respond.");
-  }
-
-  if (selected("W_M_07", "long_blocks") && (selected("W_M_03", "autonomy") || selected("W_M_06", "prioritize"))) {
-    summaries.push("At work, I value clear priorities and time to focus.");
-  } else if (selected("U_M_01", "space_then_return")) {
-    summaries.push("We can take a pause and agree on when to come back to the conversation.");
-  }
-
-  return summaries;
 }

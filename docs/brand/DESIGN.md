@@ -10,7 +10,7 @@ The brand is related to Reflections through restraint and privacy, but Parichay 
 
 A person is writing sensitive context at a desk, likely before a work conversation, care conversation, repair conversation, or handoff. They need clarity, privacy, and a useful document more than atmosphere.
 
-This scene calls for a light warm interface with restrained color and strong readability.
+Use warm paper in light mode and warm charcoal at night. Preserve readable contrast in both.
 
 ## Color Strategy
 
@@ -28,20 +28,7 @@ Color should guide action, state, and hierarchy. It should not decorate empty sp
 
 ## Token Roles
 
-- `parichay-bg`: page background, warm paper.
-- `parichay-surface`: primary panels and document surfaces.
-- `parichay-surface-soft`: rails, selected surrounds, soft callouts.
-- `parichay-text`: main ink.
-- `parichay-muted`: secondary text with WCAG AA contrast.
-- `parichay-border`: quiet dividers.
-- `parichay-accent`: smoked lac action and selection.
-- `parichay-accent-dark`: high-contrast deep lac text.
-- `parichay-on-accent`: light text on accent surfaces.
-- `parichay-sandal`: warm guidance and explanation.
-- `parichay-private`: privacy and local-only state.
-- `parichay-hidden`: omitted state.
-- `parichay-danger`: destructive or caution state.
-- Footer tokens keep the footer a deliberate dark close in both light and dark modes.
+Use the semantic roles in [the design map](../../DESIGN.md). In `src/index.css`, `--parichay-page` sets the background and `--parichay-text` and `--parichay-text-muted` set the ink. Use `--parichay-border-strong` for input boundaries and `--parichay-focus` for keyboard focus. Reserve `--parichay-control-selected` for selection.
 
 ## Typography
 
@@ -51,16 +38,16 @@ Use Geist for task surfaces and Source Serif 4 for moments where the manual shou
 
 ## Components
 
-- Mode cards are wide, simple, and visibly selectable.
+- Setup presents one question at a time. Pair each radio button with a short label and description.
 - Visibility controls pair text, icon, selected state, and screen-reader state.
 - Storage mode controls must name what happens to the user's answers.
 - Artifact surfaces should feel like a document, not a dashboard.
 - Navigation and footer items must be real links or clearly non-interactive text.
-- Footer links wrap horizontally at all widths and remain inside the dark footer band.
+- Footer links wrap horizontally at all widths on the page background.
 - The question builder should feel like a focused writing surface, not a configuration panel.
-- Use `type-question-builder` for active builder prompts. Keep Source Serif 4 italic, but use restrained scale and readable measure.
+- Use `type-question-builder` for active builder prompts. Use Source Serif 4 roman at a restrained scale and readable measure.
 - Before an answer exists, show the question, answer controls, quiet escape actions, and a short privacy reassurance only.
-- After an answer exists, reveal optional nuance and collapsed visibility controls.
+- Show the current visibility and its consequence beside the answer. Keep the choices collapsed until requested. Optional notes inherit the answer’s visibility.
 - Visibility controls may say Share, Private, and Hide. Explanation copy should say included, private, and omitted.
 - Do not show Draft/Artifact segmented navigation on the focused question screen; use quiet preview/manual-return links instead.
 - Do not add bottom progress dots or question shortcut rails to the focused question flow.
@@ -75,7 +62,7 @@ Use Geist for task surfaces and Source Serif 4 for moments where the manual shou
 - Do not add decorative metrics, badges, blobs, gradient text, or glassmorphism.
 - Secondary question controls should not compete with answer choices.
 - Escape actions and skip actions are text buttons, not boxed cards.
-- Visibility explanation belongs behind disclosure unless the user asks to change visibility.
+- Keep the full comparison of visibility options inside the disclosure.
 
 ## Motion
 

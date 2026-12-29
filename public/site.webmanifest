@@ -2,13 +2,13 @@
   "id": "/",
   "name": "Parichay",
   "short_name": "Parichay",
-  "description": "Create a personal intro page for the way you work, communicate, and want to be understood.",
+  "description": "Write a short intro about how you work or what helps you feel understood. You choose what to share.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#F8F1EA",
-  "theme_color": "#A85A44",
+  "background_color": "#FBF8F1",
+  "theme_color": "#FBF8F1",
   "categories": ["productivity", "utilities"],
   "shortcuts": [
     {

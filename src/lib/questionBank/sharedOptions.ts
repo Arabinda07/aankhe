@@ -56,5 +56,5 @@ export const directnessOptions = [
   option("direct_private", "Tell me directly and privately", "direct private feedback"),
   option("context_first", "Start with context, then be direct", "context first, then direct feedback"),
   option("written_first", "Send it in writing first", "written feedback before live discussion"),
-  option("ask_permission", "Ask if I have capacity first", "a capacity check before feedback"),
+  option("ask_permission", "Ask if I’m ready for feedback first", "being asked if I’m ready for feedback first"),
 ];

@@ -15,7 +15,7 @@
  *   - Render navigation (back / skip / continue)
  */
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { CaretLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { Eye } from "@phosphor-icons/react/dist/csr/Eye";
@@ -32,7 +32,6 @@ import type { AnswerValue } from "./inputs";
 
 // Re-export AnswerInput for consumers that imported it from QuestionStep
 export { AnswerInput } from "./inputs";
-
 
 interface QuestionStepProps {
   question: Question;
@@ -63,7 +62,7 @@ export function QuestionStep({
   isFirst,
   isLast
 }: QuestionStepProps) {
-  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const prompt = useRef<HTMLHeadingElement>(null);
   const questionLabelId = `question-${question.id}-label`;
   const helperTextId = question.helperText ? `question-${question.id}-helper` : undefined;
   const visibilityDescriptionId = `question-${question.id}-visibility-description`;
@@ -75,20 +74,9 @@ export function QuestionStep({
   const visibilityLabel = getVisibilityLabel(visibility);
   const visibilityIcon = getVisibilityIcon(visibility);
 
-  useEffect(() => {
-    setIsNuanceOpen(note.trim().length > 0);
-    setIsVisibilityOpen(false);
-  }, [question.id]);
-
-  useEffect(() => {
-    if (isNuanceOpen) {
-      noteRef.current?.focus();
-    }
-  }, [isNuanceOpen]);
-
-  const handleChange = useCallback((val: string | string[] | number) => {
-    onChange(val);
-  }, [onChange]);
+  useLayoutEffect(() => {
+    prompt.current?.focus({ preventScroll: true });
+  }, []);
 
   const handleSensitiveSkip = (reason: "doesNotFit" | "notReady") => {
     const action = getSensitiveSkipAction(reason);
@@ -98,11 +86,11 @@ export function QuestionStep({
   return (
     <div className="space-y-5 md:space-y-6">
       <div className="space-y-3">
-        <h2 id={questionLabelId} className="type-question-builder text-parichay-heading">
+        <h1 ref={prompt} tabIndex={-1} id={questionLabelId} className="type-question-builder text-parichay-heading focus:outline-none">
           {question.label}
-        </h2>
+        </h1>
         {question.helperText && (
-          <p id={helperTextId} className="type-lead text-parichay-muted">
+          <p id={helperTextId} className="type-caption text-parichay-muted">
             {question.helperText}
           </p>
         )}
@@ -112,117 +100,122 @@ export function QuestionStep({
         <AnswerInput
           question={question}
           value={value}
-          onChange={handleChange}
+          onChange={onChange}
           labelledBy={questionLabelId}
           describedBy={helperTextId}
         />
       </div>
 
+      {showAnswerDetails && (
+        <div className="space-y-3">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+            <p className="type-caption flex items-center gap-2 text-parichay-text">
+              {visibilityIcon}
+              <span>
+                Visibility: <span className="font-semibold">{visibilityLabel}</span>
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsVisibilityOpen((current) => !current)}
+              aria-expanded={isVisibilityOpen}
+              aria-controls={isVisibilityOpen ? `${question.id}-visibility-panel` : undefined}
+              className="type-ui-label min-h-11 px-2 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+            >
+              Change
+            </button>
+          </div>
+
+          <p role="status" className="type-caption text-parichay-muted">
+            {visibility === "share" ? "Share includes it in selected sections." :
+              visibility === "private" ? "Private keeps it out of links and public exports." :
+              "Hide leaves it out of every intro."}
+          </p>
+          {isVisibilityOpen && (
+            <div id={`${question.id}-visibility-panel`} className="space-y-3">
+              <VisibilityControl
+                questionId={question.id}
+                visibility={visibility}
+                onVisibilityChange={onVisibilityChange}
+                describedBy={visibilityDescriptionId}
+              />
+              <details className="group">
+                <summary className="type-caption min-h-11 cursor-pointer py-2 text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2">
+                  Who can see this answer?
+                </summary>
+                <p id={visibilityDescriptionId} className="type-caption pb-2 text-parichay-muted">
+                  Share includes it in selected sections. Private keeps it out of links and public exports. Hide leaves it out of every intro. A draft backup keeps all three.
+                </p>
+              </details>
+            </div>
+          )}
+        </div>
+      )}
+
+      {isNuanceOpen ? (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label htmlFor={`${question.id}-note`} className="type-caption block text-parichay-text font-semibold">
+              Note (optional)
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsNuanceOpen(false)}
+              className="type-caption min-h-11 px-2 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+            >
+              Collapse
+            </button>
+          </div>
+          <p id="note-visibility" className="type-caption text-parichay-muted">Your note has the same visibility as this answer.</p>
+          <textarea
+            autoFocus
+            id={`${question.id}-note`}
+            value={note}
+            onChange={(event) => onNoteChange(event.target.value)}
+            rows={2}
+            aria-describedby="note-visibility"
+            className="type-answer-field w-full resize-none rounded-sm border border-parichay-border-strong bg-parichay-paper p-3 text-parichay-text placeholder:text-parichay-muted transition-all duration-200 ease-[var(--ease-out-expo)] focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setIsNuanceOpen(true)}
+          className="type-caption min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+        >
+          {hasNote ? "Edit note" : "Add a note"}
+        </button>
+      )}
+
+      {showAnswerDetails && <p id="clear-warning" className="type-caption text-parichay-muted">Either choice clears your answer and note.</p>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
           onClick={() => handleSensitiveSkip("doesNotFit")}
-          aria-describedby={questionLabelId}
+          aria-describedby={showAnswerDetails ? `${questionLabelId} clear-warning` : questionLabelId}
           className="type-caption min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
         >
-          None of these fit
+          Doesn’t apply
         </button>
         <button
           type="button"
           onClick={() => handleSensitiveSkip("notReady")}
-          aria-describedby={questionLabelId}
+          aria-describedby={showAnswerDetails ? `${questionLabelId} clear-warning` : questionLabelId}
           className="type-caption min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
         >
-          Not ready to answer this
+          Not ready yet
         </button>
       </div>
 
-      {showAnswerDetails && (
-        <div className="space-y-4 pt-4 border-t border-parichay-border/40 mt-2">
-          {isNuanceOpen ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <label htmlFor={`${question.id}-note`} className="type-caption block text-parichay-text font-semibold">
-                  Nuance (optional)
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setIsNuanceOpen(false)}
-                  className="type-caption min-h-11 px-2 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-                >
-                  Collapse
-                </button>
-              </div>
-              <textarea
-                ref={noteRef}
-                id={`${question.id}-note`}
-                value={note}
-                onChange={(event) => onNoteChange(event.target.value)}
-                rows={2}
-                placeholder="Add context only if this answer needs your words."
-                className="type-body w-full resize-none rounded-sm border border-parichay-paper-border bg-parichay-paper-muted p-4 text-parichay-text placeholder:text-parichay-muted/60 transition-all duration-200 ease-[var(--ease-out-expo)] focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
-              />
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsNuanceOpen(true)}
-              className="type-caption min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-            >
-              {hasNote ? "Edit nuance" : "Add nuance"}
-            </button>
-          )}
-
-          <div className="space-y-3">
-            <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-sm border border-parichay-border bg-parichay-control-selected px-3 py-2">
-              <p className="type-caption flex items-center gap-2 text-parichay-text">
-                {visibilityIcon}
-                <span>
-                  Visibility: <span className="font-semibold">{visibilityLabel}</span>
-                </span>
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsVisibilityOpen((current) => !current)}
-                aria-expanded={isVisibilityOpen}
-                aria-controls={isVisibilityOpen ? `${question.id}-visibility-panel` : undefined}
-                className="type-ui-label min-h-11 px-2 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-              >
-                Change
-              </button>
-            </div>
-
-            {isVisibilityOpen && (
-              <div id={`${question.id}-visibility-panel`} className="space-y-3">
-                <VisibilityControl
-                  questionId={question.id}
-                  visibility={visibility}
-                  onVisibilityChange={onVisibilityChange}
-                  describedBy={visibilityDescriptionId}
-                />
-                <details className="group rounded-sm border border-parichay-border bg-parichay-sandal-soft px-3 py-2 transition-all duration-200 ease-[var(--ease-out-expo)]">
-                  <summary className="type-caption min-h-11 cursor-pointer list-none py-2 text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2">
-                    What this means
-                  </summary>
-                  <p id={visibilityDescriptionId} className="type-caption pb-2 text-parichay-muted">
-                    Only included answers can appear in links and public exports. Private copy can also include private answers. Omitted answers stay out of both. A private backup keeps all three.
-                  </p>
-                </details>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       <div className="flex flex-col-reverse sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-2 md:pt-4">
-        <div className="flex w-full sm:w-auto justify-between gap-3 sm:contents">
+        <div className="flex w-full flex-wrap sm:w-auto justify-between gap-3 sm:contents">
           {!isFirst && (
             <button
               type="button"
               onClick={onBack}
               className="type-ui-label flex-1 sm:flex-none inline-flex min-h-11 items-center justify-center gap-2 px-3 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
             >
-              <CaretLeft size={16} weight="light" aria-hidden="true" />
+              <CaretLeft size={16} aria-hidden="true" />
               Previous
             </button>
           )}
@@ -236,6 +229,7 @@ export function QuestionStep({
         </div>
         <SoftButton
           className="sm:ml-auto min-h-11 w-full sm:w-auto sm:min-w-36"
+          forward
           onClick={onNext}
           disabled={!showAnswerDetails}
           variant="primary"
@@ -254,9 +248,9 @@ function getVisibilityLabel(visibility: Visibility): string {
 }
 
 function getVisibilityIcon(visibility: Visibility): ReactNode {
-  if (visibility === "private") return <LockKey size={16} weight="light" aria-hidden="true" />;
-  if (visibility === "hide") return <EyeSlash size={16} weight="light" aria-hidden="true" />;
-  return <Eye size={16} weight="light" aria-hidden="true" />;
+  if (visibility === "private") return <LockKey size={16} aria-hidden="true" />;
+  if (visibility === "hide") return <EyeSlash size={16} aria-hidden="true" />;
+  return <Eye size={16} aria-hidden="true" />;
 }
 
 // ── Visibility sub-components (stay here — they're QuestionStep-specific) ──
@@ -280,14 +274,14 @@ function VisibilityControl({
         aria-describedby={describedBy}
         value={visibility}
         onValueChange={(value) => onVisibilityChange(value as Visibility)}
-        className="flex w-full flex-wrap gap-2 rounded-sm border border-parichay-border bg-parichay-control-selected p-1 sm:w-fit"
+        className="flex w-full flex-wrap gap-x-3 sm:w-fit"
       >
         <VisibilityOption
           value="share"
           active={visibility === "share"}
           icon={
             <span className={cn("transition-transform duration-200 ease-[var(--ease-out-expo)]", visibility === "share" ? "scale-110" : "scale-100")}>
-              <Eye size={16} weight={visibility === "share" ? "fill" : "light"} />
+              <Eye size={16} weight={visibility === "share" ? "fill" : "regular"} aria-hidden="true" />
             </span>
           }
           label="Share"
@@ -297,7 +291,7 @@ function VisibilityControl({
           active={visibility === "private"}
           icon={
             <span className={cn("transition-transform duration-200 ease-[var(--ease-out-expo)]", visibility === "private" ? "scale-110" : "scale-100")}>
-              <LockKey size={16} weight={visibility === "private" ? "fill" : "light"} />
+              <LockKey size={16} weight={visibility === "private" ? "fill" : "regular"} aria-hidden="true" />
             </span>
           }
           label="Private"
@@ -307,7 +301,7 @@ function VisibilityControl({
           active={visibility === "hide"}
           icon={
             <span className={cn("transition-transform duration-200 ease-[var(--ease-out-expo)]", visibility === "hide" ? "scale-110" : "scale-100")}>
-              <EyeSlash size={16} weight={visibility === "hide" ? "fill" : "light"} />
+              <EyeSlash size={16} weight={visibility === "hide" ? "fill" : "regular"} aria-hidden="true" />
             </span>
           }
           label="Hide"
@@ -335,10 +329,10 @@ function VisibilityOption({
     <RadioGroup.Item
       value={value}
       className={cn(
-        "type-ui-label min-h-11 flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-sm border border-transparent px-3 py-1.5 transition-all sm:flex-none",
+        "type-ui-label min-h-11 flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-transparent py-1.5 transition-all sm:flex-none",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
         active
-          ? "border-parichay-border bg-parichay-control text-parichay-text shadow-sm"
+          ? "text-parichay-accent"
           : "text-parichay-muted hover:bg-parichay-control-hover hover:text-parichay-text"
       )}
     >

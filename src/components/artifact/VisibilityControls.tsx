@@ -3,275 +3,134 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState } from "react";
-import type { ArtifactFormat, ModeConfig, TonePreference } from "../../lib/schemaTypes";
+import { type ReactNode, useState } from "react";
+import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
+import type { ManualWorkspace } from "../../lib/manualWorkspace";
 import type { ManualViewMode } from "../../lib/visibilityPolicy";
-import type { ArtifactStudioPolicy } from "../../lib/artifactStudioPolicy";
-import * as RadioGroup from "@radix-ui/react-radio-group";
-import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { cn } from "../../lib/utils";
-import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-
-interface VisibilityControlsProps {
-  config: ModeConfig;
-  policy: ArtifactStudioPolicy;
-  onSectionToggle: (sectionId: string) => void;
-  onFormatChange: (format: ArtifactFormat) => void;
-  onToneChange: (tone: TonePreference) => void;
-}
-
-export function VisibilityControls({
-  config,
-  policy,
-  onSectionToggle,
-  onFormatChange,
-  onToneChange,
-}: VisibilityControlsProps) {
-  return (
-    <div className="space-y-6">
-      <VisibilitySummary policy={policy} />
-      <SectionPicker config={config} policy={policy} onSectionToggle={onSectionToggle} />
-      <ShareFormatPicker policy={policy} onFormatChange={onFormatChange} />
-      <ToneOptionsDisclosure policy={policy} onToneChange={onToneChange} />
-    </div>
-  );
-}
+import { toggleExcludedSection, type ArtifactStudioPolicy } from "../../lib/artifactStudioPolicy";
+import { choiceClassName, indicatorClassName } from "../inputs/shared";
+import { AnswerReview } from "./AnswerReview";
+import { DraftBackupControls } from "../DraftBackupControls";
 
 export function PreviewModeToggle({
-  policy,
   viewMode,
   onViewModeChange,
 }: {
-  policy: ArtifactStudioPolicy;
   viewMode: ManualViewMode;
   onViewModeChange: (viewMode: ManualViewMode) => void;
 }) {
   return (
-    <div className="rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
-      <h3 className="type-panel-title mb-4 text-parichay-heading">Preview mode</h3>
-      <RadioGroup.Root
-        aria-label="Preview mode"
-        value={viewMode}
-        onValueChange={(value) => onViewModeChange(value as ManualViewMode)}
-        className="flex w-fit rounded-sm border border-parichay-border bg-parichay-control-selected p-1"
-      >
-        {(["included", "private"] as const).map((value) => (
-          <RadioGroup.Item
-            key={value}
-            value={value}
-            className={cn(
-              "type-ui-label min-h-11 rounded-sm px-4 py-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-              viewMode === value ? "bg-parichay-control text-parichay-text shadow-sm" : "text-parichay-muted hover:bg-parichay-control-hover hover:text-parichay-text"
-            )}
-          >
-            {value === "included" ? "What they see" : "What I see"}
-          </RadioGroup.Item>
+    <div>
+      <div role="radiogroup" aria-label="Preview mode" className="flex flex-wrap gap-x-6">
+        {(["included", "private"] as const).map(value => (
+          <label key={value} className="type-ui-label flex min-h-11 cursor-pointer items-center gap-2 has-[:checked]:text-parichay-accent">
+            <input type="radio" name="preview-mode" className={indicatorClassName}
+              checked={viewMode === value} onChange={() => onViewModeChange(value)} />
+            {value === "included" ? "Shared view" : "Private view"}
+          </label>
         ))}
-      </RadioGroup.Root>
-      <div className="mt-3 space-y-2">
-        <p className="type-caption text-parichay-muted">
-          {viewMode === "included"
-            ? "Reviewing included answers. Private and omitted answers are removed."
-            : "Private answers appear here. Only Private copy includes them in images and PDFs."}
-        </p>
-        {!policy.manual.hasPrivateItems && (
-          <p className="type-caption text-parichay-sandal">
-            No answers are marked private.
-          </p>
-        )}
       </div>
+      <p className="type-caption text-parichay-muted" role="status">
+        {viewMode === "included"
+          ? "Only included answers appear here. Switching views keeps your export format."
+          : "A lock marks private answers. Switching views keeps your export format."}
+      </p>
     </div>
   );
 }
 
-function ShareFormatPicker({
-  policy,
-  onFormatChange,
-}: {
-  policy: ArtifactStudioPolicy;
-  onFormatChange: (format: ArtifactFormat) => void;
-}) {
-  const { manual } = policy;
-  const prefersReducedMotion = useReducedMotion();
-  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
-
+export function Disclosure({ label, detail, children, id, disabled }: { disabled?: boolean; label: string; detail?: string; children: ReactNode; id?: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <section className="space-y-4 rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
-      <h3 className="type-panel-title text-parichay-heading">Share format</h3>
-      <RadioGroup.Root
-        value={manual.artifactFormat}
-        onValueChange={(value) => onFormatChange(value as ArtifactFormat)}
-        aria-label="Share format"
-        className="grid gap-2"
-      >
-        {policy.formatOptions.map((format) => (
-          <RadioGroup.Item
-            key={format.id}
-            value={format.id}
-            className={cn(
-              "type-caption min-h-11 rounded-sm border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-              manual.artifactFormat === format.id
-                ? "border-parichay-accent bg-parichay-accent-soft text-parichay-accent-dark"
-                : "border-parichay-border bg-parichay-control text-parichay-text hover:bg-parichay-control-hover"
-            )}
-          >
-            <span className="flex items-center justify-between">
-              <span className="block font-semibold">{format.label}</span>
-              <AnimatePresence>
-                {manual.artifactFormat === format.id && (
-                  <motion.span
-                    initial={{ scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.5, opacity: 0 }}
-                    transition={transition}
-                    className="flex items-center"
-                  >
-                    <CheckCircle size={16} weight="fill" className="text-parichay-accent-dark" aria-label="Selected" />
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </span>
-            <span className="block text-parichay-muted mt-1">{format.description}</span>
-          </RadioGroup.Item>
-        ))}
-      </RadioGroup.Root>
-    </section>
+    <div>
+      <h2>
+        <button type="button" id={id} disabled={disabled} aria-expanded={open && !disabled} onClick={() => setOpen(!open)}
+          className="type-ui-label flex min-h-11 w-full items-center gap-2 py-2 text-left hover:text-parichay-accent disabled:text-parichay-muted">
+          <CaretDown size={16} aria-hidden="true" className={open ? "shrink-0" : "shrink-0 -rotate-90"} />
+          <span className="flex flex-1 flex-wrap justify-between gap-x-4">
+            {label}
+            {detail && <span className="type-caption text-parichay-muted">{detail}</span>}
+          </span>
+        </button>
+      </h2>
+      {open && !disabled && <div className="pb-5 pt-2">{children}</div>}
+    </div>
   );
 }
 
-export function SectionPicker({
-  config,
-  policy,
-  onSectionToggle,
-}: {
-  config: ModeConfig;
-  policy: ArtifactStudioPolicy;
-  onSectionToggle: (sectionId: string) => void;
-}) {
-  return (
-    <section className="space-y-4 rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
-      <h3 className="type-panel-title text-parichay-heading">Sections</h3>
-      <div className="flex flex-wrap gap-2">
-        {config.sections.map((section) => {
-          const isExcluded = policy.isSectionExcluded(section.id);
-          return (
-            <button
-              key={section.id}
-              type="button"
-              onClick={() => onSectionToggle(section.id)}
-              aria-pressed={!isExcluded}
-              className={cn(
-                "type-caption min-h-11 rounded-sm border px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-                isExcluded
-                  ? "border-parichay-border bg-parichay-control-selected text-parichay-muted"
-                  : "border-parichay-accent bg-parichay-accent-soft text-parichay-accent-dark"
-              )}
-            >
-              {section.title}
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-export function VisibilitySummary({ policy }: { policy: ArtifactStudioPolicy }) {
-  const { manual } = policy;
+export function VisibilityControls({ workspace, policy }: { workspace: ManualWorkspace; policy: ArtifactStudioPolicy }) {
+  const { manual, formatOptions, toneOptions, isSectionExcluded } = policy;
+  const { config, excludedSections } = workspace;
+  const format = formatOptions.find(option => option.id === manual.artifactFormat)!;
+  const selected = config.sections.filter(section => !isSectionExcluded(section.id));
+  const { included, privateCount, omitted } = policy.reviewCounts;
 
   return (
-    <section className="space-y-4 rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
-      <h3 className="type-panel-title text-parichay-heading">Sharing summary</h3>
-      <div className="space-y-3">
-        <div className="type-caption flex items-center justify-between">
-          <span className="text-parichay-muted">Included answers</span>
-          <span className="text-parichay-text">{manual.shareableCount}</span>
-        </div>
-        <div className="type-caption flex items-center justify-between">
-          <span className="text-parichay-muted">Private answers</span>
-          <span className="text-parichay-private">{manual.privateCount}</span>
-        </div>
-        <div className="type-caption flex items-center justify-between">
-          <span className="text-parichay-muted">Omitted answers</span>
-          <span className="text-parichay-text">{manual.hiddenCount}</span>
-        </div>
-      </div>
-      <p className="type-caption text-parichay-muted">
-        Links contain only included answers. Private answers can appear in a local Private copy. Omitted answers stay out.
-      </p>
-      {policy.sharedUrl && (
-        <p className="type-ui-label rounded-sm border border-parichay-sandal/25 bg-parichay-sandal-soft px-3 py-2 text-parichay-sandal">
-          This version is ready to send.
+    <>
+      <div role="status" aria-label="Sharing summary" aria-atomic="true" className="space-y-2">
+        <h2 className="type-serif-title-page">{format.label}</h2>
+        <p className="type-ui-label flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+          <span>{included} included</span>
+          <span className="text-parichay-private">{privateCount} private</span>
+          <span className="text-parichay-muted">{omitted} omitted</span>
         </p>
-      )}
-    </section>
-  );
-}
+        <p className="type-caption text-parichay-muted">
+          {policy.exportMode === "private"
+            ? "Private answers appear in this file alongside included answers. Keep it for yourself."
+            : "Only included answers appear in links and public files."}
+        </p>
+        {!manual.sections.length ? (
+          <p className="type-body text-parichay-sandal">
+            {manual.answeredCount === 0
+              ? "There are no answers yet. Go back to your answers to add one."
+              : "This version is empty. Select a section with answers or change which answers you include."}
+          </p>
+        ) : policy.exportMode === "included" && !policy.sharedUrl && (
+          <p className="type-caption text-parichay-sandal">This version is too long for a link. Choose fewer sections or save an image or PDF.</p>
+        )}
+      </div>
 
-export function ToneOptionsDisclosure({
-  policy,
-  onToneChange,
-}: {
-  policy: ArtifactStudioPolicy;
-  onToneChange: (tone: TonePreference) => void;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const { manual } = policy;
-  const prefersReducedMotion = useReducedMotion();
-  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
+      <div role="radiogroup" aria-label="Share format">
+        {formatOptions.map(option => (
+          <label key={option.id} className={choiceClassName}>
+            <input className={indicatorClassName + " mt-0.5 self-start"} type="radio" name="format"
+              checked={format.id === option.id} onChange={() => workspace.updateArtifactFormat(option.id)} />
+            <span>{option.label}<span className="type-caption mt-1 block text-parichay-muted">{option.description}</span></span>
+          </label>
+        ))}
+      </div>
 
-  return (
-    <section className="rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
-      <button
-        type="button"
-        onClick={() => setIsOpen((current) => !current)}
-        aria-expanded={isOpen}
-        className="type-ui-label flex min-h-11 w-full items-center justify-between gap-4 text-left text-parichay-heading transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-      >
-        More options
-        <span className="text-parichay-muted">{isOpen ? "Close" : "Open"}</span>
-      </button>
-      {isOpen && (
-        <div className="mt-5 space-y-4 border-t border-parichay-border pt-5">
-          <h3 className="type-panel-title text-parichay-heading">Intro tone</h3>
-          <RadioGroup.Root
-            value={manual.tone}
-            onValueChange={(value) => onToneChange(value as TonePreference)}
-            aria-label="Intro tone"
-            className="flex flex-wrap gap-2"
-          >
-            {policy.toneOptions.map((tone) => (
-              <RadioGroup.Item
-                key={tone.id}
-                value={tone.id}
-                className={cn(
-                  "type-caption min-h-11 rounded-sm border px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-                  manual.tone === tone.id
-                    ? "border-parichay-accent bg-parichay-accent-soft text-parichay-accent-dark"
-                    : "border-parichay-border bg-parichay-control text-parichay-text hover:bg-parichay-control-hover"
-                )}
-              >
-                <span className="flex items-center gap-2">
-                  {tone.label}
-                  <AnimatePresence>
-                    {manual.tone === tone.id && (
-                      <motion.span
-                        initial={{ scale: 0.5, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        exit={{ scale: 0.5, opacity: 0 }}
-                        transition={transition}
-                        className="flex items-center"
-                      >
-                        <CheckCircle size={14} weight="fill" className="text-parichay-accent-dark" aria-label="Selected" />
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </span>
-              </RadioGroup.Item>
+      <div>
+        <Disclosure label="Sections" detail={selected.length + " of " + config.sections.length}>
+          {config.sections.map(section => (
+            <label key={section.id} className={choiceClassName}>
+              <input type="checkbox" className={indicatorClassName} checked={!isSectionExcluded(section.id)}
+                onChange={() => workspace.updateExcludedSections(toggleExcludedSection(excludedSections, section.id))} />
+              {section.title}
+            </label>
+          ))}
+        </Disclosure>
+        <Disclosure label="Writing tone" detail={toneOptions.find(tone => tone.id === manual.tone)?.label}>
+          <div role="radiogroup" aria-label="Writing tone">
+            {toneOptions.map(tone => (
+              <label key={tone.id} className={choiceClassName}>
+                <input type="radio" name="tone" className={indicatorClassName}
+                  checked={tone.id === manual.tone} onChange={() => workspace.updateTone(tone.id)} />
+                {tone.label}
+              </label>
             ))}
-          </RadioGroup.Root>
-        </div>
-      )}
-    </section>
+          </div>
+        </Disclosure>
+        <Disclosure id="answer-review-trigger" label="Review individual answers" detail={String(manual.answeredCount)}>
+          <AnswerReview workspace={workspace} />
+        </Disclosure>
+        {workspace.exportDraftJson && workspace.importDraftJson && (
+          <Disclosure label="Draft backup">
+            <DraftBackupControls compact mode={workspace.mode}
+              onExportJson={workspace.exportDraftJson} onImportJson={workspace.importDraftJson} />
+          </Disclosure>
+        )}
+      </div>
+    </>
   );
 }

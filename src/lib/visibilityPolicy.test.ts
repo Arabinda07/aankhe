@@ -189,12 +189,12 @@ test("composer applies artifact formats and tone variants without repeating boil
 
   assert.equal(manual.artifactFormat, "summary");
   assert.equal(manual.tone, "professional");
-  assert.match(manual.recipientNote, /context/i);
+  assert.deepEqual(manual.recognitionSummaries, []);
   assert.ok(manual.sections.length <= 3);
   assert.equal(
     allDetails.filter((text) => /I value clarity/i.test(text)).length,
-    1,
-    "expected professional opening phrase only once, not repeated on every detail"
+    0,
+    "professional tone must not invent a personal value"
   );
 });
 

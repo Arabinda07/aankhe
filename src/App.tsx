@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { scrollBehavior } from "./lib/utils";
 import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -11,7 +12,7 @@ import type { ModeId, OnboardingContext } from './lib/schemaTypes';
 import { SiteHeader } from './components/SiteHeader';
 import { BelowFold } from './components/BelowFold';
 import { loadManualBuilder } from './lib/manualRoutePreload';
-import { HOME_PATH, HOW_IT_WORKS_PATH, manualModePath } from './lib/routes';
+import { HOME_PATH, manualModePath } from './lib/routes';
 import { ConnectionStatus } from './components/ConnectionStatus';
 import { UpdatePrompt } from './components/UpdatePrompt';
 
@@ -81,7 +82,9 @@ function AppContent() {
 
     preloadManualBuilderOnIntent();
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById("onboarding")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const setup = document.getElementById("onboarding");
+      setup?.focus({ preventScroll: true });
+      setup?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [location.hash, location.pathname]);
@@ -117,19 +120,13 @@ function AppContent() {
             <Route
               path="/"
               element={
-                <div className="bg-parichay-bg">
-                  <Switchboard
-                    onStart={handleStart}
-                    onLearnMore={() => navigate(HOW_IT_WORKS_PATH)}
-                    onManualIntentPreload={preloadManualBuilderOnIntent}
-                  />
-                </div>
+                <Switchboard onStart={handleStart} onManualIntentPreload={preloadManualBuilderOnIntent} />
               }
             />
             <Route
               path="/privacy"
               element={
-                <Suspense fallback={<RouteFallback label="Preparing your page" />}>
+                <Suspense fallback={<RouteFallback label="Loading Privacy…" />}>
                   <PrivacyPage />
                 </Suspense>
               }
@@ -137,7 +134,7 @@ function AppContent() {
             <Route
               path="/how-it-works"
               element={
-                <Suspense fallback={<RouteFallback label="Preparing your page" />}>
+                <Suspense fallback={<RouteFallback label="Loading How it works…" />}>
                   <HowItWorksPage />
                 </Suspense>
               }
@@ -145,7 +142,7 @@ function AppContent() {
             <Route
               path="/manual/:mode"
               element={
-                <Suspense fallback={<RouteFallback label="Preparing your intro" />}>
+                <Suspense fallback={<RouteFallback label="Opening your intro…" />}>
                   <ManualBuilder
                     onBack={() => navigate("/")}
                   />
@@ -165,8 +162,8 @@ function AppContent() {
 
 function RouteFallback({ label }: { label: string }) {
   return (
-    <div className="min-h-[calc(100dvh-8rem)] bg-parichay-bg px-6 py-16 text-center">
-      <p className="type-caption text-parichay-muted">{label}</p>
+    <div className="reader-gutter py-10">
+      <p role="status" className="reading-column type-caption text-parichay-muted">{label}</p>
     </div>
   );
 }

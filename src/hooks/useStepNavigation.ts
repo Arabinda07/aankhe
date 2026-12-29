@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { scrollBehavior } from "../lib/utils";
 import { useState } from "react";
 
 export function useStepNavigation(totalSteps: number, onFinish: () => void) {
@@ -11,7 +12,7 @@ export function useStepNavigation(totalSteps: number, onFinish: () => void) {
   const next = () => {
     if (currentStepIndex < totalSteps - 1) {
       setCurrentStepIndex(currentStepIndex + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     } else {
       onFinish();
     }
@@ -20,14 +21,14 @@ export function useStepNavigation(totalSteps: number, onFinish: () => void) {
   const back = () => {
     if (currentStepIndex > 0) {
       setCurrentStepIndex(currentStepIndex - 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     }
   };
 
   const jumpToStep = (index: number) => {
     if (index >= 0 && index < totalSteps) {
       setCurrentStepIndex(index);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     }
   };
 

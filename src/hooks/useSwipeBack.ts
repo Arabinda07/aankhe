@@ -18,7 +18,7 @@ export function useSwipeBack({ enabled, onBack }: SwipeBackOptions) {
 
   const onPointerDown = useCallback((event: React.PointerEvent<HTMLElement>) => {
     if (!enabled || event.pointerType === "mouse" || event.clientX <= 24 || event.clientX > 56 ||
-      (event.target instanceof Element && event.target.closest("input,textarea,button,a,[role=radio]"))) return;
+      (event.target instanceof Element && event.target.closest("input,textarea,button,label,summary,a,[role=radio]"))) return;
 
     swipe.current = {
       id: event.pointerId,
@@ -38,10 +38,10 @@ export function useSwipeBack({ enabled, onBack }: SwipeBackOptions) {
     const velocity = deltaX / elapsedSeconds;
     swipe.current = null;
 
-    if (deltaX > 80 && deltaY < 80 && velocity > 300) {
+    if (enabled && deltaX > 80 && deltaY < 80 && velocity > 300) {
       onBack();
     }
-  }, [onBack]);
+  }, [enabled, onBack]);
 
   return {
     onPointerCancel: () => { swipe.current = null; },

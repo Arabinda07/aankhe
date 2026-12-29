@@ -4,6 +4,8 @@ import path from 'path';
 import { gzipSync } from 'node:zlib';
 import {defineConfig} from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { composeManual } from './src/lib/manualComposer';
+import { SAMPLE_PERSONAL_STATE } from './src/lib/sampleState';
 import deployment from './vercel.json';
 
 export default defineConfig(({ command }) => {
@@ -11,6 +13,10 @@ export default defineConfig(({ command }) => {
     process.env.CI = 'true';
   }
   return {
+    // Keep the question bank out of the Home bundle.
+    define: {
+      __SAMPLE_EXCERPT__: JSON.stringify(composeManual(SAMPLE_PERSONAL_STATE, { viewMode: 'included' }).sections[0].details[0].text),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -44,7 +50,7 @@ export default defineConfig(({ command }) => {
         workbox: {
           cleanupOutdatedCaches: true,
           globPatterns: [
-            'index.html', 'site.webmanifest', 'assets/*.{js,css}', 'fonts/*.woff2',
+            'index.html', 'site.webmanifest', 'postbox.png', 'assets/*.{js,css}', 'fonts/*.woff2',
             'illustrations/{light,dark}/*.svg', 'favicon.svg', 'icons/icon-{192,512}.png',
           ],
           navigateFallback: '/index.html',

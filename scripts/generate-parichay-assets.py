@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import math
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -343,64 +342,89 @@ def draw_halftone(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int], col
     return overlay
 
 
-def create_master_icon(path: Path, size: int = 1024, dark: bool = False) -> Image.Image:
-    c = DARK if dark else LIGHT
-    img = Image.new("RGBA", (size, size), c["bg"])
-    draw = ImageDraw.Draw(img)
-    scale = size / 512
-
-    def s(v: float) -> int:
-        return round(v * scale)
-
-    rounded_rect(draw, (s(42), s(42), s(470), s(470)), s(82), c["bg"])
-    draw.polygon([(s(94), s(142)), (s(256), s(70)), (s(418), s(142)), (s(418), s(370)), (s(94), s(370))], fill=c["paper2"])
-    rounded_rect(draw, (s(86), s(110), s(426), s(406)), s(34), c["paper"], c["shadow"], s(3))
-    draw.line([(s(111), s(140)), (s(256), s(248)), (s(401), s(140))], fill=c["lac"], width=s(18), joint="curve")
-    draw.line([(s(138), s(344)), (s(374), s(344))], fill=c["muted"], width=s(10))
-    draw.line([(s(168), s(374)), (s(344), s(374))], fill=c["muted"], width=s(7))
-    draw.ellipse((s(186), s(196), s(326), s(336)), fill=c["lac"])
-    p_font = font(s(116), serif=True, bold=True)
-    bbox = draw.textbbox((0, 0), "P", font=p_font)
-    draw.text((s(256) - (bbox[2] - bbox[0]) / 2, s(265) - (bbox[3] - bbox[1]) / 2 - s(12)), "P", fill=c["paper"], font=p_font)
-    dots = draw_halftone(draw, (0, 0, size, size), c["ink"], s(13), s(2), 42)
-    img.alpha_composite(dots)
-    img.save(path)
-    return img
+# Each row is one pixel at browser-tab size.
+POSTBOX = (
+    "....########....",
+    "...#hrrrrrrrd...",
+    "..#hrrrrrrrrdd..",
+    ".##############.",
+    "..#hrrrrrrrrdd..",
+    "..#d########dd..",
+    "..#hrbbbbbbddd..",
+    "..#hrrrrrrrrdd..",
+    "..#hryyyyyyrdd..",
+    "..#hrwbyybwrdd..",
+    "..#hryyrryyrdd..",
+    "..#hrrrrrrrrdd..",
+    "..#rrddddddddd..",
+    ".##############.",
+    ".#bbbbbbbbbbbb#.",
+    "################",
+)
+POSTBOX_INK = {
+    "#": "#502932", "b": "#996344", "w": "#FFF8E7", "y": "#EAC794",
+    "r": "#A22F39", "d": "#6C2431", "h": "#DF6553",
+}
 
 
 def make_icon_set() -> None:
-    light = create_master_icon(SOURCE / "app-icon-master.png", 1024, dark=False)
-    dark = create_master_icon(SOURCE / "app-icon-dark-master.png", 1024, dark=True)
-    light.resize((512, 512), Image.Resampling.LANCZOS).save(PUBLIC / "app-icon.png")
-    dark.resize((512, 512), Image.Resampling.LANCZOS).save(PUBLIC / "app-icon-dark.png")
+    assert len(POSTBOX) == 16 and all(len(row) == 16 for row in POSTBOX)
+    stamp = Image.new("RGBA", (16, 16))
+    dark_stamp = Image.new("RGBA", (16, 16))
+    paths = {key: [] for key in POSTBOX_INK}
+    for y, row in enumerate(POSTBOX):
+        for x, key in enumerate(row):
+            if key != ".":
+                ink = ImageColor.getrgb(POSTBOX_INK[key])
+                stamp.putpixel((x, y), ink)
+                dark_stamp.putpixel((x, y), ImageColor.getrgb("#BD7874") if key == "#" else ink)
+                paths[key].append(f"M{x} {y}h1v1h-1z")
+
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">\n'
+    svg += '<title>Parichay postbox</title>\n'
+    svg += '<style>@media(prefers-color-scheme:dark){.edge{fill:#BD7874}}</style>\n'
+    for key, segments in paths.items():
+        edge = ' class="edge"' if key == "#" else ""
+        svg += f'  <path{edge} fill="{POSTBOX_INK[key]}" d="{"".join(segments)}"/>\n'
+    (PUBLIC / "favicon.svg").write_text(svg + "</svg>\n", encoding="utf-8")
+    (PUBLIC / "app-icon.svg").write_text(svg.replace('0 0 16 16', '-4 -4 24 24').replace(
+        '<style>', '<rect x="-4" y="-4" width="24" height="24" fill="#FBF8F1"/><style>'
+    ) + "</svg>\n", encoding="utf-8")
+
+    def scaled(size: int, dark: bool = False) -> Image.Image:
+        return (dark_stamp if dark else stamp).resize((size, size), Image.Resampling.NEAREST)
+
+    sizes = [16, 32, 48, 96]
+    for size in sizes:
+        scaled(size).save(PUBLIC / f"favicon-{size}x{size}.png")
+    scaled(48).save(PUBLIC / "favicon.ico", sizes=[(n, n) for n in sizes[:3]],
+                    append_images=[scaled(16), scaled(32)])
+
+    def tile(size: int, grid: int = 24, dark: bool = False) -> Image.Image:
+        paper = Image.new("RGB", (size, size), "#1E1B1C" if dark else "#FBF8F1")
+        mark = scaled(16 * (size // grid), dark)
+        inset = (size - mark.width) // 2
+        paper.paste(mark, (inset, inset), mark)
+        return paper
 
     for size in [72, 96, 128, 144, 192, 384, 512]:
-        light.resize((size, size), Image.Resampling.LANCZOS).save(ICONS / f"icon-{size}.png")
+        tile(size).save(ICONS / f"icon-{size}.png")
     for size in [192, 512]:
-        light.resize((size, size), Image.Resampling.LANCZOS).save(ICONS / f"maskable-icon-{size}.png")
+        # Keep the entire silhouette within the circular maskable safe zone.
+        tile(size, 30).save(ICONS / f"maskable-icon-{size}.png")
+        tile(size).save(PUBLIC / f"android-chrome-{size}x{size}.png")
+    tile(180).save(PUBLIC / "apple-touch-icon.png")
+    for dark in [False, True]:
+        name = "app-icon-dark" if dark else "app-icon"
+        tile(512, dark=dark).save(PUBLIC / f"{name}.png")
+        tile(1024, dark=dark).save(SOURCE / f"{name}-master.png")
 
-    for size in [16, 32, 48, 96]:
-        light.resize((size, size), Image.Resampling.LANCZOS).save(PUBLIC / f"favicon-{size}x{size}.png")
-    light.resize((180, 180), Image.Resampling.LANCZOS).save(PUBLIC / "apple-touch-icon.png")
-    light.resize((192, 192), Image.Resampling.LANCZOS).save(PUBLIC / "android-chrome-192x192.png")
-    light.resize((512, 512), Image.Resampling.LANCZOS).save(PUBLIC / "android-chrome-512x512.png")
-    light.resize((32, 32), Image.Resampling.LANCZOS).save(PUBLIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
-
-    for name, symbol, bg in [
-        ("shortcut-work-192.png", "W", LIGHT["plum"]),
-        ("shortcut-me-192.png", "M", LIGHT["lac"]),
-        ("shortcut-talk-192.png", "T", LIGHT["ember"]),
-        ("shortcut-us-192.png", "U", LIGHT["rose"]),
-    ]:
-        img = Image.new("RGBA", (192, 192), LIGHT["bg"])
-        d = ImageDraw.Draw(img)
-        rounded_rect(d, (18, 18, 174, 174), 34, LIGHT["paper"], LIGHT["shadow"], 2)
-        d.ellipse((54, 48, 138, 132), fill=bg)
-        sym_font = font(60, serif=True, bold=True)
-        bbox = d.textbbox((0, 0), symbol, font=sym_font)
-        d.text((96 - (bbox[2] - bbox[0]) / 2, 91 - (bbox[3] - bbox[1]) / 2 - 5), symbol, fill=LIGHT["paper"], font=sym_font)
-        d.line((52, 148, 140, 148), fill=LIGHT["sandal"], width=7)
-        img.save(ICONS / name)
+    for mode, letter in [("work", "W"), ("me", "M"), ("talk", "T"), ("us", "U")]:
+        shortcut = tile(192)
+        draw = ImageDraw.Draw(shortcut)
+        draw.rectangle((120, 120, 179, 179), fill="#862F39")
+        draw.text((150, 150), letter, font=font(38, serif=True, bold=True), anchor="mm", fill="#FFFCF7")
+        shortcut.save(ICONS / f"shortcut-{mode}-192.png")
 
 
 def write_logo_svgs() -> None:
@@ -423,8 +447,6 @@ def write_logo_svgs() -> None:
     dark_svg = brand_svg.replace("#F8F1EA", "#281C1A").replace("#F2E3D2", "#4A342D").replace("#FFF7ED", "#3A2924").replace("#D9C4B4", "#1C1312").replace("#A85A44", "#C97862").replace("#34231F", "#F7E9D8").replace("#7C6158", "#C5A694")
     (PUBLIC / "brand-mark.svg").write_text(brand_svg, encoding="utf-8")
     (PUBLIC / "brand-mark-dark.svg").write_text(dark_svg, encoding="utf-8")
-    (PUBLIC / "app-icon.svg").write_text(brand_svg.replace("Parichay cut-paper letter mark", "Parichay app icon"), encoding="utf-8")
-    (PUBLIC / "favicon.svg").write_text(brand_svg, encoding="utf-8")
 
 
 def draw_social(path: Path, size: tuple[int, int], square: bool = False) -> None:
