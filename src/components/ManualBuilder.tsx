@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { useParams, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { useManualState } from '../hooks/useManualState';
-import type { ModeId, OnboardingContext, StorageMode } from '../lib/schemaTypes';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useParams, useBlocker, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useManualState, shouldShowHashRestoreError } from '../hooks/useManualState';
+import type { ManualState, OnboardingContext } from '../lib/schemaTypes';
 import { useQuestionController } from '../hooks/useQuestionController';
 import { QuestionStep } from './QuestionStep';
 import { ManualPreview } from './ManualPreview';
@@ -17,7 +17,8 @@ import { CaretLeft } from '@phosphor-icons/react/dist/csr/CaretLeft';
 import { FileText } from '@phosphor-icons/react/dist/csr/FileText';
 import { PencilSimpleLine } from '@phosphor-icons/react/dist/csr/PencilSimpleLine';
 import { FastForward } from '@phosphor-icons/react/dist/csr/FastForward';
-import { answerValueIsPresent } from '../lib/answerUiPolicy';
+import { createDefaultManualState, isSupportedManualMode } from "../lib/manualWorkspace";
+import { decodeState } from "../lib/stateCompression";
 import { manualModePath } from '../lib/routes';
 import { SoftButton } from './SoftButton';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -30,86 +31,90 @@ const ArtifactStudio = lazy(() =>
   }))
 );
 
-export interface ManualRouteState {
-  mode?: ModeId;
-  onboarding?: OnboardingContext;
-  storageMode?: StorageMode;
-}
-
 interface ManualBuilderProps {
   onBack: () => void;
 }
 
-export function ManualBuilder({
-  onBack,
-}: ManualBuilderProps) {
-  const { mode } = useParams<{ mode: ModeId }>();
+export function ManualBuilder({ onBack }: ManualBuilderProps) {
+  const { mode } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const routeState = location.state as ManualRouteState | null;
-  const {
-    isInitialized,
-    restoredFromHash,
-    dismissRestoredFromHash,
-    hashError,
-    clearHashError,
-    exportDraftJson,
-    importDraftJson,
-    getManualForRoute,
-  } = useManualState({
-    initialMode: mode,
-    initialOnboarding: routeState?.onboarding,
-    initialStorageMode: routeState?.storageMode,
+  // A cross-mode restore must never put a private draft into history.state.
+  const pending = useRef<ManualState | null>(null);
+  useLayoutEffect(() => { pending.current = null; }, [location.key]);
+  if (!isSupportedManualMode(mode)) return <Navigate to="/" replace />;
+
+  const restore = (draft: ManualState) => {
+    pending.current = draft;
+    navigate(manualModePath(draft.mode) + location.search, { replace: true });
+  };
+  return (
+    <ManualSession
+      key={location.key + location.hash}
+      onBack={onBack}
+      mode={mode}
+      imported={pending.current}
+      restore={restore}
+    />
+  );
+}
+
+function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps & {
+  mode: ManualState["mode"];
+  imported: ManualState | null;
+  restore: (draft: ManualState) => void;
+}) {
+  const location = useLocation();
+  const [saved] = useState(() => location.hash.startsWith("#s=") ? decodeState(location.hash.slice(3)) : null);
+  const [hashError, setHashError] = useState(() => shouldShowHashRestoreError(location.hash, saved));
+  const [initial] = useState(() => imported ?? saved ?? createDefaultManualState(
+    mode, "memory", location.state?.onboarding as OnboardingContext | undefined
+  ));
+  const restoring = useRef(false);
+  const { manual, syncError, clearAddress } = useManualState(initial, draft => {
+    restoring.current = true;
+    restore(draft);
   });
+  const [view, setView] = useState<"shared" | "build" | "artifact">(saved ? "shared" : "build");
+  const hasManualContent = manual.visibilityCounts.answeredCount > 0;
+  const unsaved = view !== "shared" && hasManualContent &&
+    (manual.storageMode === "memory" || manual.hasLocalOnlyContent);
+  const blocker = useBlocker(() => unsaved && !restoring.current);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (window.confirm("Leave this intro? Answers kept only in this tab will be lost. Save a private file to keep them.")) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
-  const manual = getManualForRoute(mode);
-  const manualMode = manual?.mode;
-  const composed = useMemo(() => manual?.composeManual(), [manual]);
-  const sharedComposed = useMemo(
-    () => manual?.composeManual({ viewMode: "included" }),
-    [manual]
-  );
-
-  const hasManualContent = manual?.config.questions.some((question) => (
-    answerValueIsPresent(manual.getAnswer(question.id)) ||
-    manual.getAnswerNote(question.id).trim().length > 0
-  )) ?? false;
-
-  const [view, setView] = useState<"shared" | "build" | "artifact">(() =>
-    restoredFromHash ? "shared" : "build"
-  );
+  const clearHashError = () => {
+    clearAddress();
+    setHashError(false);
+  };
 
   const prefersReducedMotion = useReducedMotion();
   const isMobile = useIsMobile();
 
-  const controller = manual ? useQuestionController(manual.config, manual, () => setView("artifact")) : null;
+  const controller = useQuestionController(manual.config, manual, () => setView("artifact"));
   const swipeBackHandlers = useSwipeBack({
     enabled: isMobile && !prefersReducedMotion,
     onBack,
   });
 
-  useEffect(() => {
-    if (!restoredFromHash) {
-      manual?.activate();
-    }
-  }, [manualMode, restoredFromHash]);
-
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [view]);
 
-  const handleRestoredMode = (restoredMode: ModeId) => {
-    if (restoredMode !== mode) {
-      navigate(manualModePath(restoredMode));
-    }
-  };
-
-  if (!isInitialized) {
-    return <ManualRouteFallback label="Preparing your intro" />;
-  }
-
-  if (!manual || !composed || !sharedComposed) {
-    return <Navigate to="/" />;
+  if (saved && saved.mode !== mode) {
+    return <Navigate to={manualModePath(saved.mode) + location.search + location.hash} replace />;
   }
 
   const viewMotion = prefersReducedMotion
@@ -123,25 +128,12 @@ export function ManualBuilder({
         initial: { opacity: 0, y: 8 },
         animate: { opacity: 1, y: 0 },
         exit: { opacity: 0, y: -8 },
-        transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] },
+        transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] as const },
       };
-  const questionMotion = prefersReducedMotion
-    ? {
-        initial: { opacity: 1 },
-        animate: { opacity: 1 },
-        exit: { opacity: 1 },
-        transition: { duration: 0 },
-      }
-    : {
-        initial: { opacity: 0, y: 8 },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: -8 },
-        transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] },
-      };
-
   return (
     <div
       className="w-full font-sans transition-colors bg-parichay-bg text-parichay-text relative"
+      data-manual-builder
       {...swipeBackHandlers}
     >
       {/* Builder Toolbar */}
@@ -168,7 +160,7 @@ export function ManualBuilder({
                 <button
                   type="button"
                   onClick={() => {
-                    dismissRestoredFromHash();
+                    clearAddress();
                     setView("build");
                   }}
                   className="type-ui-label inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
@@ -179,13 +171,13 @@ export function ManualBuilder({
                 <button
                   type="button"
                   onClick={() => {
-                    dismissRestoredFromHash();
+                    clearAddress();
                     setView("artifact");
                   }}
                   className="type-ui-label inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
                 >
                   <BookOpenText size={18} weight="light" />
-                  <span className="hidden sm:inline">Review & export</span>
+                  <span className="max-sm:sr-only">Review & export</span>
                 </button>
               </>
             )}
@@ -207,7 +199,7 @@ export function ManualBuilder({
                 className="type-ui-label inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2 sm:min-w-0 sm:justify-start"
               >
                 <FileText size={20} weight="light" />
-                <span className="hidden sm:inline">Back to answers</span>
+                <span className="max-sm:sr-only">Back to answers</span>
               </button>
             )}
           </div>
@@ -215,7 +207,24 @@ export function ManualBuilder({
       </div>
 
       <div className="max-w-7xl mx-auto px-6 py-16 md:py-24 lg:py-32">
-        {hashError && (
+        {imported && view === "build" && <p role="status" className="type-caption mb-6">Draft restored in Memory Mode.</p>}
+        {syncError && (
+          <div role="alert" className="type-caption mb-6 text-parichay-danger">
+            <p>The link could not be updated. This tab is in Memory Mode. Save a private file to keep your draft.</p>
+            {window.location.hash.startsWith("#s=") && (
+              <>
+                <p>Do not share the address bar link. It may still include answers you removed.</p>
+                <SoftButton size="sm" variant="secondary" onClick={clearAddress}>Clear old link</SoftButton>
+              </>
+            )}
+          </div>
+        )}
+        {view === "build" && manual.storageMode === "url" && (
+          <p role="status" className="type-caption mb-6 text-parichay-sandal">
+            URL Mode updates the address bar with included content only. Reloading restores only that version. Save a private file below to keep the entire draft.
+          </p>
+        )}
+        {hashError && manual.storageMode === "memory" && (
           <div className="mb-10 flex items-start gap-4 rounded-lg border border-parichay-danger/25 bg-parichay-danger-soft p-4 text-parichay-text shadow-sm">
             <div className="flex-1 space-y-1">
               <h4 className="type-panel-title text-parichay-heading">
@@ -254,7 +263,7 @@ export function ManualBuilder({
                     size="sm"
                     variant="secondary"
                     onClick={() => {
-                      dismissRestoredFromHash();
+                      clearAddress();
                       setView("build");
                     }}
                   >
@@ -266,10 +275,10 @@ export function ManualBuilder({
                 </div>
               </div>
 
-              <div className="min-w-0 overflow-hidden rounded-bezel-outer bg-parichay-surface-preview p-3 md:p-6">
+              <div data-shared-intro className="min-w-0 overflow-hidden rounded-bezel-outer bg-parichay-surface-preview p-3 md:p-6">
                 <div className="mx-auto w-full overflow-hidden rounded-bezel-inner border border-parichay-paper-border bg-parichay-paper">
                   <ManualPreview
-                    manual={sharedComposed}
+                    manual={manual.composeManual({ viewMode: "included" })}
                     mode={manual.mode}
                     className="max-h-none border-none shadow-none"
                   />
@@ -282,11 +291,11 @@ export function ManualBuilder({
               {...viewMotion}
               className="mx-auto max-w-4xl"
             >
-              <div className="space-y-12 max-sm:mb-[calc(var(--mobile-nav-total)+1rem)]">
+              <div className="space-y-12 max-sm:mb-[calc(var(--safe-area-bottom)+1rem)]">
                 {controller && (
                   <div className="space-y-8 md:space-y-10">
                     <div className="space-y-4">
-                      <div className="type-meta flex items-center justify-between text-parichay-muted">
+                      <div className="type-meta flex flex-wrap items-center justify-between gap-2 text-parichay-muted">
                         <div className="flex items-center gap-3">
                           <span className="text-parichay-text">
                             Section {controller.sectionIndex + 1}
@@ -343,7 +352,7 @@ export function ManualBuilder({
                     <AnimatePresence mode="wait">
                       <motion.div
                         key={controller.currentQuestion.id}
-                        {...questionMotion}
+                        {...viewMotion}
                       >
                         <QuestionStep {...controller.getStepProps()} />
                       </motion.div>
@@ -352,9 +361,8 @@ export function ManualBuilder({
                     <div className="pt-6 border-t border-parichay-border/60">
                       <DraftBackupControls
                         mode={manual.mode}
-                        onExportJson={exportDraftJson}
-                        onImportJson={importDraftJson}
-                        onRestoredMode={handleRestoredMode}
+                        onExportJson={manual.exportDraftJson!}
+                        onImportJson={manual.importDraftJson!}
                       />
                     </div>
                   </div>
@@ -369,7 +377,6 @@ export function ManualBuilder({
               <Suspense fallback={<ArtifactFallback />}>
                 <ArtifactStudio
                   manual={manual}
-                  onRestoredMode={handleRestoredMode}
                 />
               </Suspense>
             </motion.div>
@@ -377,14 +384,6 @@ export function ManualBuilder({
         </AnimatePresence>
       </div>
 
-    </div>
-  );
-}
-
-function ManualRouteFallback({ label }: { label: string }) {
-  return (
-    <div className="min-h-[calc(100dvh-8rem)] bg-parichay-bg px-6 py-16 text-center">
-      <p className="type-meta text-parichay-muted">{label}</p>
     </div>
   );
 }

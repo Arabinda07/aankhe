@@ -4,7 +4,7 @@
  */
 
 import { type ReactNode, type RefObject, useRef, useState, useMemo } from "react";
-import type { ManualWorkspace } from "../hooks/useManualState";
+import type { ManualWorkspace } from "../lib/manualWorkspace";
 import { ManualPreview } from "./ManualPreview";
 import { useArtifactExport } from "../hooks/useArtifactExport";
 import type { ManualViewMode } from "../lib/visibilityPolicy";
@@ -19,93 +19,68 @@ import { AnswerReview } from "./artifact/AnswerReview";
 import { MobileExportBar } from "./artifact/MobileExportBar";
 import { DraftBackupControls } from "./DraftBackupControls";
 import { cn } from "../lib/utils";
-import { lazy, Suspense, useEffect } from "react";
-import { useInstallPrompt } from "../hooks/useInstallPrompt";
-import type { ModeId } from "../lib/schemaTypes";
-
-const InstallSheet = lazy(() =>
-  import("./InstallSheet").then((module) => ({
-    default: module.InstallSheet,
-  }))
-);
+import type { ComposedManual } from "../lib/schemaTypes";
+import { SoftButton } from "./SoftButton";
 
 interface ArtifactStudioProps {
   manual: ManualWorkspace;
-  onRestoredMode?: (mode: ModeId) => void;
 }
 
 type ArtifactTab = "preview" | "review" | "send";
 const defaultArtifactTab: ArtifactTab = "preview";
 
-export function ArtifactStudio({ manual: workspace, onRestoredMode }: ArtifactStudioProps) {
+export function ArtifactStudio({ manual: workspace }: ArtifactStudioProps) {
   const artifactRef = useRef<HTMLDivElement>(null);
-  const [viewMode, setViewMode] = useState<ManualViewMode>("included");
-  const [excludedSections, setExcludedSections] = useState<string[]>([]);
+  const [previewMode, setPreviewMode] = useState<ManualViewMode>();
   const [activeTab, setActiveTab] = useState<ArtifactTab>(defaultArtifactTab);
   const [hasVisitedReview, setHasVisitedReview] = useState(false);
   const [isAnswerReviewOpen, setIsAnswerReviewOpen] = useState(false);
-  const { isStandalone, isDismissed } = useInstallPrompt();
-  const [isInstallSheetOpen, setIsInstallSheetOpen] = useState(false);
-  const [hasShownInstallPrompt, setHasShownInstallPrompt] = useState(false);
-
-  const triggerInstallPrompt = () => {
-    if (isStandalone || isDismissed || hasShownInstallPrompt) return;
-    setHasShownInstallPrompt(true);
-    setTimeout(() => setIsInstallSheetOpen(true), 1500);
-  };
-
-  const policy = useMemo(
-    () => createArtifactStudioPolicy(workspace, { viewMode, excludedSections }),
-    [excludedSections, viewMode, workspace]
-  );
-
+  const policy = useMemo(() => createArtifactStudioPolicy(workspace), [workspace]);
+  const viewMode = previewMode ?? policy.exportMode;
+  const preview = viewMode === policy.exportMode ? policy.manual : workspace.composeManual({ viewMode });
+  const printSeparately = activeTab === "review" || (viewMode === "private" && policy.exportMode === "included");
+  const urlMode = workspace.storageMode === "url";
   const {
     isExporting,
     copied,
-    copyError,
+    copiedMessage,
+    failedCopy,
     exportError,
     exportAsImage,
     printManual,
-    copyLink
-  } = useArtifactExport(artifactRef, workspace.mode, policy.sharedUrl, viewMode);
+    copyLink,
+    copyMessage,
+  } = useArtifactExport(artifactRef, workspace.mode, policy.sharedUrl, policy.exportMode);
 
   const toggleSection = (sectionId: string) => {
-    setExcludedSections((prev) => toggleExcludedSection(prev, sectionId));
-  };
-
-  const copyIncludedLink = () => {
-    if (workspace.storageMode !== "url") {
-      workspace.setStorageMode("url");
-    }
-    copyLink();
+    workspace.updateExcludedSections(toggleExcludedSection(workspace.excludedSections, sectionId));
   };
 
   const moveToTab = (tab: ArtifactTab) => {
     if (tab === "send" && !hasVisitedReview) return;
-    if (tab === "review") {
-      setHasVisitedReview(true);
-      triggerInstallPrompt();
-    }
+    if (tab === "review") setHasVisitedReview(true);
+    setPreviewMode(undefined);
     setActiveTab(tab);
+    window.scrollTo(0, 0);
   };
-
-  useEffect(() => {
-    if (copied || isExporting) {
-      triggerInstallPrompt();
-    }
-  }, [copied, isExporting]);
 
   return (
     <div className="min-w-0 space-y-12 pb-24">
       <div aria-live="polite" className="sr-only">
         {copied ? "Link copied to clipboard" : ""}
-        {copyError ? "Could not copy the link" : ""}
+        {copiedMessage && !copied ? "Message and link copied to clipboard" : ""}
         {isExporting ? "Exporting image..." : ""}
       </div>
       <div className="space-y-4 text-center md:text-left">
         <h2 className="type-serif-title-page text-parichay-heading">Your intro is ready</h2>
         <p className="type-lead text-parichay-muted">Review what people will see before you send it.</p>
       </div>
+
+      {urlMode && workspace.hasLocalOnlyContent && (
+        <p role="status" className="type-caption rounded-sm border border-parichay-sandal/25 bg-parichay-sandal-soft p-3 text-parichay-sandal">
+          URL Mode keeps only included content. Reloading loses private, omitted and excluded answers, along with anything outside a summary. Choose Save private file in Review sharing to keep the entire draft.
+        </p>
+      )}
 
       <nav className="hidden sm:flex flex-wrap gap-2 rounded-sm border border-parichay-border bg-parichay-control-selected p-1" aria-label="Intro review steps">
         <ArtifactTabButton active={activeTab === "preview"} onClick={() => moveToTab("preview")}>
@@ -129,13 +104,13 @@ export function ArtifactStudio({ manual: workspace, onRestoredMode }: ArtifactSt
       </div>
 
       {activeTab === "preview" && (
-        <div className="grid min-w-0 gap-8 lg:grid-cols-[1fr_320px] lg:items-start">
-          <PreviewFrame artifactRef={artifactRef} policy={policy} mode={workspace.mode} />
+        <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+          <PreviewFrame manual={preview} printable={!printSeparately} />
           <div className="min-w-0 space-y-4 lg:sticky lg:top-28">
             <PreviewModeToggle
               policy={policy}
               viewMode={viewMode}
-              onViewModeChange={setViewMode}
+              onViewModeChange={setPreviewMode}
             />
             <button
               type="button"
@@ -153,8 +128,6 @@ export function ArtifactStudio({ manual: workspace, onRestoredMode }: ArtifactSt
           <VisibilityControls
             config={workspace.config}
             policy={policy}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
             onSectionToggle={toggleSection}
             onFormatChange={workspace.updateArtifactFormat}
             onToneChange={workspace.updateTone}
@@ -164,7 +137,7 @@ export function ArtifactStudio({ manual: workspace, onRestoredMode }: ArtifactSt
               type="button"
               onClick={() => setIsAnswerReviewOpen((current) => !current)}
               aria-expanded={isAnswerReviewOpen}
-              aria-controls="answer-review-panel"
+              aria-controls={isAnswerReviewOpen ? "answer-review-panel" : undefined}
               className="type-ui-label flex min-h-11 w-full items-center justify-between gap-4 text-left text-parichay-heading transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
             >
               Review individual answers
@@ -181,7 +154,6 @@ export function ArtifactStudio({ manual: workspace, onRestoredMode }: ArtifactSt
               mode={workspace.mode}
               onExportJson={workspace.exportDraftJson}
               onImportJson={workspace.importDraftJson}
-              onRestoredMode={onRestoredMode}
             />
           )}
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-3">
@@ -205,34 +177,60 @@ export function ArtifactStudio({ manual: workspace, onRestoredMode }: ArtifactSt
 
       {activeTab === "send" && (
         <div className="grid min-w-0 gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-          <PreviewFrame artifactRef={artifactRef} policy={policy} mode={workspace.mode} />
+          <PreviewFrame artifactRef={artifactRef} manual={policy.manual} printable />
           <div className="min-w-0 space-y-8 lg:sticky lg:top-28">
-            <div className="hidden space-y-8 sm:block">
+            {policy.exportMode === "private" && (
+              <p className="type-caption text-parichay-private">
+                These files include private answers. Choose Full intro or Summary intro in Review sharing to send a link.
+              </p>
+            )}
+            {policy.manual.sections.length > 0 && (
               <ExportControls
                 isExporting={isExporting}
                 exportError={exportError}
-                viewMode={viewMode}
+                viewMode={policy.exportMode}
                 onExportImage={exportAsImage}
                 onPrint={printManual}
               />
+            )}
+            {!policy.sharedUrl && policy.exportMode === "included" && policy.manual.sections.length > 0 && (
+              <p role="alert" className="type-caption text-parichay-danger">
+                This intro could not fit in a link. Save an image or PDF, or include fewer sections.
+              </p>
+            )}
+            {policy.sharedUrl && (
               <ShareControls
                 mode={workspace.mode}
-                storageMode={workspace.storageMode}
                 sharedUrl={policy.sharedUrl}
                 copied={copied}
-                copyError={copyError}
-                onCopyLink={copyIncludedLink}
-                onCreateLink={() => workspace.setStorageMode("url")}
+                copiedMessage={copiedMessage}
+                failedCopy={failedCopy}
+                onCopyLink={copyLink}
+                onCopyMessage={copyMessage}
               />
-            </div>
-            <MobileExportBar
-              copied={copied}
-              copyError={copyError}
-              exportError={exportError}
-              isExporting={isExporting}
-              onCopyLink={copyIncludedLink}
-              onExportImage={exportAsImage}
-            />
+            )}
+            {(policy.sharedUrl || urlMode) && (
+              <div className="space-y-3">
+                <p className="type-caption text-parichay-muted">
+                  {urlMode
+                    ? "URL Mode updates the address bar as you edit included content. Anyone with the link can read it."
+                    : "Copying a link keeps this tab in Memory Mode. Turn on URL Mode to keep included content in the address bar as you edit."}
+                </p>
+                <SoftButton variant="secondary" onClick={() => workspace.setStorageMode(urlMode ? "memory" : "url")}>
+                  {urlMode ? "Turn off URL Mode" : "Turn on URL Mode"}
+                </SoftButton>
+              </div>
+            )}
+            {policy.sharedUrl && (
+              <MobileExportBar
+                copied={copied}
+                copyError={Boolean(failedCopy)}
+                exportError={exportError}
+                isExporting={isExporting}
+                onCopyLink={copyLink}
+                onExportImage={exportAsImage}
+              />
+            )}
             <div className="sm:hidden pt-4">
               <button
                 type="button"
@@ -246,10 +244,10 @@ export function ArtifactStudio({ manual: workspace, onRestoredMode }: ArtifactSt
         </div>
       )}
 
-      {isInstallSheetOpen && (
-        <Suspense fallback={null}>
-          <InstallSheet open={isInstallSheetOpen} onOpenChange={setIsInstallSheetOpen} />
-        </Suspense>
+      {printSeparately && (
+        <div data-print-root className="hidden" inert aria-hidden="true">
+          <ManualPreview manual={policy.manual} mode={workspace.mode} />
+        </div>
       )}
     </div>
   );
@@ -284,17 +282,17 @@ function ArtifactTabButton({
 
 function PreviewFrame({
   artifactRef,
-  policy,
-  mode,
+  manual,
+  printable,
 }: {
-  artifactRef: RefObject<HTMLDivElement | null>;
-  policy: ReturnType<typeof createArtifactStudioPolicy>;
-  mode: ManualWorkspace["mode"];
+  artifactRef?: RefObject<HTMLDivElement | null>;
+  manual: ComposedManual;
+  printable: boolean;
 }) {
   return (
     <div className="min-w-0 overflow-hidden rounded-bezel-outer bg-parichay-surface-preview p-3 md:p-6 shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)]">
-      <div ref={artifactRef} className="mx-auto w-full max-w-full lg:max-w-3xl origin-top overflow-hidden rounded-bezel-inner border border-parichay-paper-border bg-parichay-paper max-sm:max-h-[55dvh] max-sm:overflow-y-auto">
-        <ManualPreview manual={policy.manual} mode={mode} className="max-h-none border-none shadow-none" />
+      <div ref={artifactRef} data-print-root={printable || undefined} className="mx-auto w-full max-w-full lg:max-w-3xl origin-top overflow-hidden rounded-bezel-inner border border-parichay-paper-border bg-parichay-paper max-sm:max-h-[55dvh] max-sm:overflow-y-auto">
+        <ManualPreview manual={manual} mode={manual.mode} className="max-h-none border-none shadow-none" />
       </div>
     </div>
   );

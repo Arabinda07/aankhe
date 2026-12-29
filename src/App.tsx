@@ -3,26 +3,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { createBrowserRouter, Navigate, RouterProvider, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Switchboard } from './components/Switchboard';
 import type { ModeId, OnboardingContext } from './lib/schemaTypes';
 import { SiteHeader } from './components/SiteHeader';
-import { FOOTER_INTERSECTION_ROOT_MARGIN, FOOTER_SCROLL_LOAD_THRESHOLD_PX } from './lib/performancePolicy';
+import { BelowFold } from './components/BelowFold';
+import { loadManualBuilder } from './lib/manualRoutePreload';
 import { HOME_PATH, HOW_IT_WORKS_PATH, manualModePath } from './lib/routes';
-import { scheduleServiceWorkerRegistration } from './lib/serviceWorkerRegistration';
 import { ConnectionStatus } from './components/ConnectionStatus';
 import { UpdatePrompt } from './components/UpdatePrompt';
 
 const ManualBuilder = lazy(() =>
-  import("./lib/manualRoutePreload").then((module) => module.loadManualBuilder()).then((module) => ({
+  loadManualBuilder().then((module) => ({
     default: module.ManualBuilder,
   }))
 );
 
 function preloadManualBuilderOnIntent() {
-  void import("./lib/manualRoutePreload").then((module) => module.preloadManualBuilder());
+  void loadManualBuilder().catch(() => {
+    // A speculative load may fail offline. Retry on navigation.
+  });
 }
 
 const PrivacyPage = lazy(() =>
@@ -71,10 +73,6 @@ function AppContent() {
   useAppVisualReadySignal();
 
   useEffect(() => {
-    scheduleServiceWorkerRegistration();
-  }, []);
-
-  useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [location.pathname]);
 
@@ -82,9 +80,10 @@ function AppContent() {
     if (location.hash !== "#onboarding") return;
 
     preloadManualBuilderOnIntent();
-    window.requestAnimationFrame(() => {
+    const frame = window.requestAnimationFrame(() => {
       document.getElementById("onboarding")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+    return () => window.cancelAnimationFrame(frame);
   }, [location.hash, location.pathname]);
 
   const handleStart = (mode: ModeId, onboarding?: OnboardingContext) => {
@@ -101,6 +100,10 @@ function AppContent() {
     <div className="min-h-[100dvh] flex flex-col font-sans selection:bg-parichay-accent-soft selection:text-parichay-text">
       <a
         href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:border focus:border-parichay-border focus:bg-parichay-surface focus:px-4 focus:py-3 focus:text-parichay-text focus:shadow-sm focus:outline-none focus:ring-2 focus:ring-parichay-focus"
       >
         Skip to content
@@ -108,7 +111,7 @@ function AppContent() {
       <SiteHeader />
       <ConnectionStatus />
       <UpdatePrompt />
-      <main id="main-content" className="flex-1 flex flex-col items-center w-full">
+      <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col items-center w-full">
         <div className="w-full">
           <Routes>
             <Route
@@ -149,59 +152,14 @@ function AppContent() {
                 </Suspense>
               }
             />
+            <Route path="*" element={<Navigate to={HOME_PATH} replace />} />
           </Routes>
         </div>
       </main>
-      <DeferredFooter pathname={location.pathname} />
+      <BelowFold eager={location.pathname !== HOME_PATH}>
+        <SiteFooter />
+      </BelowFold>
     </div>
-  );
-}
-
-function DeferredFooter({ pathname }: { pathname: string }) {
-  const [shouldLoadFooter, setShouldLoadFooter] = useState(false);
-
-  useEffect(() => {
-    if (shouldLoadFooter) return;
-
-    if (pathname !== HOME_PATH) {
-      setShouldLoadFooter(true);
-      return;
-    }
-
-    const sentinel = document.getElementById("footer-sentinel");
-    if (!sentinel || !("IntersectionObserver" in window)) {
-      const loadFooterAfterScroll = () => {
-        if (window.scrollY > FOOTER_SCROLL_LOAD_THRESHOLD_PX) {
-          setShouldLoadFooter(true);
-        }
-      };
-
-      window.addEventListener("scroll", loadFooterAfterScroll, { passive: true });
-      return () => window.removeEventListener("scroll", loadFooterAfterScroll);
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setShouldLoadFooter(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: FOOTER_INTERSECTION_ROOT_MARGIN }
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [pathname, shouldLoadFooter]);
-
-  if (!shouldLoadFooter) {
-    return <div id="footer-sentinel" className="h-px w-full" aria-hidden="true" />;
-  }
-
-  return (
-    <Suspense fallback={null}>
-      <SiteFooter />
-    </Suspense>
   );
 }
 
@@ -213,12 +171,10 @@ function RouteFallback({ label }: { label: string }) {
   );
 }
 
+const router = createBrowserRouter([{ path: "*", element: <ErrorBoundary><AppContent /></ErrorBoundary> }]);
+
 export default function App() {
   return (
-    <ErrorBoundary>
-      <BrowserRouter>
-        <AppContent />
-      </BrowserRouter>
-    </ErrorBoundary>
+    <RouterProvider router={router} />
   );
 }

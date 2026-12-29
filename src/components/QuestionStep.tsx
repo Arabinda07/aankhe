@@ -38,14 +38,13 @@ interface QuestionStepProps {
   question: Question;
   value: AnswerValue;
   onChange: (val: string | string[] | number) => void;
-  onClear: () => void;
   note: string;
   onNoteChange: (note: string) => void;
   visibility: Visibility;
   onVisibilityChange: (vis: Visibility) => void;
   onNext: () => void;
   onBack?: () => void;
-  onSensitiveSkip: (action: { shouldClearAnswer: boolean, visibility: any }) => void;
+  onSensitiveSkip: (action: { shouldClearAnswer: boolean, visibility: Visibility }) => void;
   isFirst: boolean;
   isLast: boolean;
 }
@@ -54,7 +53,6 @@ export function QuestionStep({
   question,
   value,
   onChange,
-  onClear,
   note,
   onNoteChange,
   visibility,
@@ -187,7 +185,7 @@ export function QuestionStep({
                 type="button"
                 onClick={() => setIsVisibilityOpen((current) => !current)}
                 aria-expanded={isVisibilityOpen}
-                aria-controls={`${question.id}-visibility-panel`}
+                aria-controls={isVisibilityOpen ? `${question.id}-visibility-panel` : undefined}
                 className="type-ui-label min-h-11 px-2 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
               >
                 Change
@@ -207,7 +205,7 @@ export function QuestionStep({
                     What this means
                   </summary>
                   <p id={visibilityDescriptionId} className="type-caption pb-2 text-parichay-muted">
-                    Included answers can appear in links and exports. Private stays here. Omitted leaves it out.
+                    Only included answers can appear in links and public exports. Private copy can also include private answers. Omitted answers stay out of both. A private backup keeps all three.
                   </p>
                 </details>
               </div>
@@ -331,7 +329,7 @@ function VisibilityOption({
   label: string;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] };
+  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 
   return (
     <RadioGroup.Item

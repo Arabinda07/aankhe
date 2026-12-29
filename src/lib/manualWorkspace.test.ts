@@ -9,11 +9,11 @@ import {
   serializeManualStateBackup,
   type ManualWorkspaceActions,
 } from "./manualWorkspace.ts";
-import type { ManualState, ModeId } from "./schemaTypes.ts";
+import type { ManualState } from "./schemaTypes.ts";
 
-function createNoopActions(onActivate: (mode: ModeId) => void = () => {}): ManualWorkspaceActions {
+function createNoopActions(): ManualWorkspaceActions {
   return {
-    activate: onActivate,
+    updateExcludedSections: () => {},
     updateAnswer: () => {},
     clearAnswer: () => {},
     updateAnswerNote: () => {},
@@ -32,26 +32,8 @@ test("manual workspace rejects unsupported route modes", () => {
   assert.equal(isSupportedManualMode("missing"), false);
 });
 
-test("manual workspace uses a route-local default before activation", () => {
-  const state: ManualState = {
-    ...createDefaultManualState("me"),
-    answers: { M_M_10: "write_first" },
-    visibilityByQuestion: { M_M_10: "share" },
-  };
-  let activatedMode: ModeId | undefined;
-
-  const workspace = createManualWorkspace(state, "work", createNoopActions((mode) => {
-    activatedMode = mode;
-  }));
-
-  assert.ok(workspace);
-  assert.equal(workspace.mode, "work");
-  assert.equal(workspace.storageMode, "memory");
-  assert.equal(workspace.getAnswer("M_M_10"), undefined);
-
-  workspace.activate();
-
-  assert.equal(activatedMode, "work");
+test("a route mismatch never substitutes a blank draft", () => {
+  assert.equal(createManualWorkspace(createDefaultManualState("me"), "work", createNoopActions()), null);
 });
 
 test("manual workspace exposes answer notes and visibility through one interface", () => {

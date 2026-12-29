@@ -1,14 +1,16 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "@phosphor-icons/react/dist/csr/X";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "motion/react";
 import type React from "react";
 import { useEffect } from "react";
 import { cn } from "../../lib/utils";
-import "./BottomSheet.css";
+
+let openSheets = 0;
 
 interface BottomSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  restoreFocus: () => void;
   title: string;
   description?: string;
   children: React.ReactNode;
@@ -19,6 +21,7 @@ interface BottomSheetProps {
 export function BottomSheet({
   open,
   onOpenChange,
+  restoreFocus,
   title,
   description,
   children,
@@ -26,10 +29,15 @@ export function BottomSheet({
   contentId,
 }: BottomSheetProps) {
   const prefersReducedMotion = useReducedMotion();
+  const dragControls = useDragControls();
 
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-sheet-open", open);
-    return () => document.documentElement.removeAttribute("data-sheet-open");
+    if (!open) return;
+    openSheets++;
+    document.documentElement.toggleAttribute("data-sheet-open", true);
+    return () => {
+      if (--openSheets === 0) document.documentElement.removeAttribute("data-sheet-open");
+    };
   }, [open]);
 
   return (
@@ -48,6 +56,10 @@ export function BottomSheet({
             </Dialog.Overlay>
             <Dialog.Content
               asChild
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                if (openSheets === 0) restoreFocus();
+              }}
             >
               <motion.div
                 id={contentId}
@@ -60,6 +72,8 @@ export function BottomSheet({
                 exit={{ y: prefersReducedMotion ? 0 : "100%" }}
                 transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                 drag={prefersReducedMotion ? false : "y"}
+                dragControls={dragControls}
+                dragListener={false}
                 dragDirectionLock
                 dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={{ top: 0, bottom: 0.38 }}
@@ -78,7 +92,13 @@ export function BottomSheet({
                     <X size={20} weight="bold" aria-hidden="true" />
                   </button>
                 </Dialog.Close>
-                <div className="mx-auto mb-5 h-1 w-12 rounded-full bg-parichay-border-strong" aria-hidden="true" />
+                <div
+                  aria-hidden="true"
+                  className="mx-auto -mt-5 flex h-11 w-24 touch-none items-center justify-center"
+                  onPointerDown={(event) => !prefersReducedMotion && dragControls.start(event)}
+                >
+                  <div className="h-1 w-12 rounded-full bg-parichay-border-strong" />
+                </div>
                 <div className="mb-6 space-y-2 text-center">
                   <Dialog.Title className="type-reading-heading text-parichay-heading">
                     {title}

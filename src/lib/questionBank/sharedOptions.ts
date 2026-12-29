@@ -16,6 +16,26 @@ export function option(value: string, label: string, manualMeaning?: string): Qu
   return { value, label, manualMeaning };
 }
 
+// Paired choices use their original labels as saved values, including in old links.
+export function pairedChoice(
+  [leftLabel, left]: [string, string],
+  [rightLabel, right]: [string, string],
+  both: string,
+  neither: string
+) {
+  return {
+    leftLabel,
+    rightLabel,
+    options: [
+      option(leftLabel, leftLabel, left),
+      option(rightLabel, rightLabel, right),
+      option("Both are true", "Both are true", both),
+      option("Neither fits", "Neither fits", neither),
+    ],
+    manualTemplate: "{answer}.",
+  };
+}
+
 export const supportOptions = [
   option("listen", "Listen without fixing", "listen without immediately fixing it"),
   option("practical_help", "Offer practical help", "offer practical help"),

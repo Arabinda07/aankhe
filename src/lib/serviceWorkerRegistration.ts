@@ -1,15 +1,31 @@
+/// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/vanillajs" />
+
 let registrationScheduled = false;
 
-export function scheduleServiceWorkerRegistration() {
-  const env = (import.meta as unknown as { env?: { PROD?: boolean } }).env;
-
-  if (registrationScheduled || !env?.PROD || !("serviceWorker" in navigator)) return;
+export function scheduleServiceWorkerRegistration(onUpdate: (refresh: () => void) => void) {
+  if (registrationScheduled || !import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   registrationScheduled = true;
 
   afterAppReady(() => {
     afterWindowLoad(() => {
       scheduleIdleTask(() => {
-        void navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        const onRegisterError = (error: unknown) => console.error("SW registration error", error);
+        void import("virtual:pwa-register").then(({ registerSW }) => {
+          let accepted = false;
+          const update = registerSW({
+            immediate: true,
+            onRegisterError,
+            onNeedRefresh: () => onUpdate(() => {
+              accepted = true;
+              void update();
+            }),
+            onNeedReload: () => {
+              // An update accepted in another tab must not discard this draft.
+              if (accepted) window.location.reload();
+            },
+          });
+        }).catch(onRegisterError);
       });
     });
   });

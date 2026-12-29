@@ -18,16 +18,10 @@ export interface ArtifactToneOption {
   label: string;
 }
 
-export interface ArtifactStudioSettings {
-  viewMode: ManualViewMode;
-  excludedSections: string[];
-}
-
 export interface ArtifactStudioPolicy {
   manual: ReturnType<ManualWorkspace["composeManual"]>;
+  exportMode: ManualViewMode;
   sharedUrl: string;
-  previewDescription: string;
-  showSafeToSendNote: boolean;
   formatOptions: readonly ArtifactFormatOption[];
   toneOptions: readonly ArtifactToneOption[];
   isSectionExcluded: (sectionId: string) => boolean;
@@ -36,7 +30,7 @@ export interface ArtifactStudioPolicy {
 export const ARTIFACT_FORMAT_OPTIONS: readonly ArtifactFormatOption[] = [
   { id: "full", label: "Full intro", description: "A complete version with all included sections." },
   { id: "summary", label: "Summary intro", description: "A focused, shorter version for quick reading." },
-  { id: "private", label: "Private copy", description: "A local copy for yourself." },
+  { id: "private", label: "Private copy", description: "Local image and PDF with private answers. Omitted answers stay out." },
 ];
 
 export const ARTIFACT_TONE_OPTIONS: readonly ArtifactToneOption[] = [
@@ -48,18 +42,16 @@ export const ARTIFACT_TONE_OPTIONS: readonly ArtifactToneOption[] = [
   { id: "shorter", label: "Shorter" },
 ];
 
-export function createArtifactStudioPolicy(
-  workspace: ManualWorkspace,
-  settings: ArtifactStudioSettings
-): ArtifactStudioPolicy {
+export function createArtifactStudioPolicy(workspace: ManualWorkspace): ArtifactStudioPolicy {
+  const exportMode = workspace.artifactFormat === "private" ? "private" : "included";
+  const manual = workspace.composeManual({ viewMode: exportMode });
   return {
-    manual: workspace.composeManual(settings),
-    sharedUrl: workspace.getShareUrl(),
-    previewDescription: getArtifactPreviewDescription(settings.viewMode),
-    showSafeToSendNote: settings.viewMode === "included",
+    manual,
+    exportMode,
+    sharedUrl: exportMode === "included" && manual.sections.length ? workspace.getShareUrl() : "",
     formatOptions: ARTIFACT_FORMAT_OPTIONS,
     toneOptions: ARTIFACT_TONE_OPTIONS,
-    isSectionExcluded: (sectionId) => settings.excludedSections.includes(sectionId),
+    isSectionExcluded: (sectionId) => workspace.excludedSections.includes(sectionId),
   };
 }
 
@@ -67,19 +59,4 @@ export function toggleExcludedSection(excludedSections: string[], sectionId: str
   return excludedSections.includes(sectionId)
     ? excludedSections.filter((id) => id !== sectionId)
     : [...excludedSections, sectionId];
-}
-
-export function getViewModeForArtifactFormat(
-  format: ArtifactFormat,
-  currentViewMode: ManualViewMode
-): ManualViewMode {
-  return format === "private" ? "private" : currentViewMode;
-}
-
-export function getArtifactPreviewDescription(viewMode: ManualViewMode): string {
-  if (viewMode === "included") {
-    return "Reviewing included answers. Private and omitted answers are removed.";
-  }
-
-  return "Previewing your local private copy. Image and PDF exports include this view.";
 }

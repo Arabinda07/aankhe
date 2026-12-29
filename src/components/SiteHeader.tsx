@@ -5,16 +5,16 @@ import { HOW_IT_WORKS_PATH, PRIVACY_PATH } from "../lib/routes";
 import { cn } from "../lib/utils";
 import { ParichayMark } from "./ParichayMark";
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
+import { Monitor } from "@phosphor-icons/react/dist/csr/Monitor";
+import { Moon } from "@phosphor-icons/react/dist/csr/Moon";
+import { Sun } from "@phosphor-icons/react/dist/csr/Sun";
+import { useThemePreference } from "../hooks/useThemePreference";
+
+const ThemeSwitcher = lazy(() => import("./ThemeSwitcher"));
 
 const MobileHeaderMenu = lazy(() =>
   import("./MobileHeaderMenu").then((module) => ({
     default: module.MobileHeaderMenu,
-  }))
-);
-
-const ThemeSwitcher = lazy(() =>
-  import("./ThemeSwitcher").then((module) => ({
-    default: module.ThemeSwitcher,
   }))
 );
 
@@ -28,17 +28,6 @@ export function SiteHeader() {
   const openMobileMenu = () => {
     setShouldLoadMobileMenu(true);
     setIsMobileMenuOpen(true);
-  };
-  const handleMobileMenuOpenChange = (open: boolean) => {
-    setIsMobileMenuOpen(open);
-
-    if (!open) {
-      window.requestAnimationFrame(() => {
-        if (!document.documentElement.hasAttribute("data-sheet-open")) {
-          mobileMenuButtonRef.current?.focus();
-        }
-      });
-    }
   };
 
   return (
@@ -80,12 +69,12 @@ export function SiteHeader() {
             </Link>
           </nav>
           <div className="hidden h-4 w-px shrink-0 bg-parichay-border/50 sm:block" aria-hidden="true" />
-          <DeferredThemeSwitcher />
+          <ThemeControl />
           <button
             ref={mobileMenuButtonRef}
             type="button"
             aria-label="Open menu"
-            aria-controls="mobile-header-menu"
+            aria-controls={isMobileMenuOpen ? "mobile-header-menu" : undefined}
             aria-expanded={isMobileMenuOpen}
             onClick={openMobileMenu}
             onFocus={prepareMobileMenu}
@@ -100,7 +89,8 @@ export function SiteHeader() {
         <Suspense fallback={null}>
           <MobileHeaderMenu
             open={isMobileMenuOpen}
-            onOpenChange={handleMobileMenuOpenChange}
+            onOpenChange={setIsMobileMenuOpen}
+            restoreFocus={() => mobileMenuButtonRef.current?.focus()}
           />
         </Suspense>
       )}
@@ -108,33 +98,24 @@ export function SiteHeader() {
   );
 }
 
-function DeferredThemeSwitcher() {
-  const [shouldLoad, setShouldLoad] = useState(false);
-
-  if (!shouldLoad) {
-    return <ThemeSwitcherFallback onLoad={() => setShouldLoad(true)} />;
-  }
-
-  return (
-    <Suspense fallback={<ThemeSwitcherFallback onLoad={() => setShouldLoad(true)} />}>
-      <ThemeSwitcher />
-    </Suspense>
-  );
-}
-
-function ThemeSwitcherFallback({ onLoad }: { onLoad: () => void }) {
-  return (
+function ThemeControl() {
+  const { preference } = useThemePreference();
+  const [loaded, setLoaded] = useState(false);
+  const Icon = preference === "system" ? Monitor : preference === "dark" ? Moon : Sun;
+  const trigger = (
     <button
       type="button"
-      aria-label="Load theme controls"
-      onClick={onLoad}
-      onFocus={onLoad}
-      onPointerEnter={onLoad}
-      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+      aria-label={`Theme: ${preference}`}
+      aria-haspopup="menu"
+      onClick={loaded ? undefined : () => setLoaded(true)}
+      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
     >
-      <span aria-hidden="true" className="block h-4 w-4 rounded-sm border border-current" />
+      <Icon size={20} weight="light" />
     </button>
   );
+  return loaded
+    ? <Suspense fallback={trigger}><ThemeSwitcher>{trigger}</ThemeSwitcher></Suspense>
+    : trigger;
 }
 
 function infoNavClassName({ isActive }: { isActive: boolean }) {

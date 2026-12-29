@@ -19,11 +19,11 @@ export function PrivacyPage() {
       illustration="privacy-page"
     >
       <div className="grid gap-8 md:grid-cols-2">
-        <InfoCard icon={<LockKey size={24} weight="light" />} title="Memory Only">
-          Your answers live in this tab. Close it or refresh it and they disappear. Generate a link or export before you leave if you want to keep them.
+        <InfoCard icon={<LockKey size={24} weight="light" />} title="Memory Mode">
+          Your answers live in this tab. Refreshing or closing it clears the draft. Download a JSON backup to keep everything, including private and omitted answers. Keep that file to yourself.
         </InfoCard>
-        <InfoCard icon={<LinkSimpleHorizontal size={24} weight="light" />} title="Save in Link">
-          Only answers marked Share are compressed into the link. Anyone with that link can read those included answers. Lose the link and it's gone.
+        <InfoCard icon={<LinkSimpleHorizontal size={24} weight="light" />} title="URL Mode">
+          URL Mode updates the address as you edit. Reloading restores only the included content in that address. Anyone with the link can read it, and it may appear in browser history. Copying a link leaves your mode unchanged. Copies you already sent stay the same.
         </InfoCard>
       </div>
 
@@ -34,10 +34,10 @@ export function PrivacyPage() {
             May appear in preview, export, QR code, and shared links.
           </VisibilityRule>
           <VisibilityRule icon={<LockKey size={24} weight="light" />} title="Private">
-            Stays local. It never enters shared links or public exports.
+            Stays out of shared links and public exports. Only Private copy can include it in a local image or PDF.
           </VisibilityRule>
           <VisibilityRule icon={<EyeSlash size={24} weight="light" />} title="Omitted">
-            Left out of preview, share, and export.
+            Left out of previews, links, images and PDFs. A private JSON backup still includes it.
           </VisibilityRule>
         </div>
       </section>
@@ -129,7 +129,7 @@ export function HowItWorksPage() {
             I do my clearest thinking in writing. If something is urgent, send me the context first and I will come back with a cleaner answer. I appreciate directness when it is kind, and I sometimes need a little time before I can respond well.
           </p>
           <p className="type-caption text-parichay-muted">
-            Included answers can be shared. Private answers stay here. Omitted answers are left out.
+            Only included answers can appear in shared links and public exports.
           </p>
         </div>
       </section>
@@ -176,18 +176,18 @@ export function HowItWorksPage() {
         <div className="mb-8 max-w-2xl space-y-3">
           <h2 className="type-reading-heading text-parichay-heading">Share / Private / Hide</h2>
           <p className="type-body text-parichay-muted">
-            Only answers marked Share are included in links and exports. Private answers stay in this browser. Hidden answers are omitted from the intro page.
+            Links and public exports include only what you choose to share. Private copy lets you save private answers in a local image or PDF. Omitted answers stay out of both versions.
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <VisibilityRule icon={<Eye size={24} weight="light" />} title="Share">
-            Included in the intro page, link, and export.
+            Can appear in the intro page, link, and export.
           </VisibilityRule>
           <VisibilityRule icon={<LockKey size={24} weight="light" />} title="Private">
             Kept here for your own reference.
           </VisibilityRule>
           <VisibilityRule icon={<EyeSlash size={24} weight="light" />} title="Hide">
-            Left out completely.
+            Left out of every intro. A local JSON backup still keeps it.
           </VisibilityRule>
         </div>
       </section>

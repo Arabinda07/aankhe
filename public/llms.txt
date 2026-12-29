@@ -10,7 +10,7 @@ Users build "Me Manuals" or "Work Manuals" to document their working styles, bou
 
 - Product: Privacy-first personal manual studio
 - Tagline: Your Story, Always Ready.
-- Storage: Client-side only (localStorage and URL state)
+- Answers stay in tab memory. URL Mode syncs included content to the URL fragment. A downloaded JSON backup contains the whole draft. Only the theme preference uses localStorage.
 - Accounts: None
 - Database: None
 - Analytics: None
@@ -19,8 +19,8 @@ Users build "Me Manuals" or "Work Manuals" to document their working styles, bou
 ## Visibility Rules
 
 - **Included**: These answers appear in share links, QR codes, image exports, and PDFs.
-- **Private**: These answers stay on your device. They only leave the page if you generate a private local export or print it yourself. They are never sent in a shared URL.
-- **Omitted**: These answers are completely ignored in previews, shares, and exports.
+- **Private**: These answers stay on your device. Only Private copy can include them in a local image or PDF. They never enter a shared URL.
+- **Omitted**: These answers are left out of previews, shared links, images, and PDFs. They remain in local JSON backups.
 
 ## Important Pages
 

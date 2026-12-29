@@ -21,7 +21,7 @@ function makeState(): ManualState {
     updatedAt: "2026-05-13T00:00:00.000Z",
     answers: {
       M_M_10: "write_first",
-      M_M_12: "check_ins",
+      M_M_12: ["check_ins"],
       M_M_06: privateAnswer,
       M_M_11: omittedAnswer,
     },
@@ -74,7 +74,7 @@ test("share URL contains only included answers and included visibility metadata"
 
   assert.deepEqual(sharedState.answers, {
     M_M_10: "write_first",
-    M_M_12: "check_ins",
+    M_M_12: ["check_ins"],
   });
   assert.deepEqual(sharedState.visibilityByQuestion, {
     M_M_10: "share",
@@ -92,7 +92,7 @@ test("URL storage writes the same share-safe payload as share links", () => {
 
   assert.deepEqual(urlState.answers, {
     M_M_10: "write_first",
-    M_M_12: "check_ins",
+    M_M_12: ["check_ins"],
   });
   assert.deepEqual(urlState.visibilityByQuestion, {
     M_M_10: "share",
@@ -139,7 +139,7 @@ test("share URL preserves safe onboarding and artifact preferences but strips pr
 
   const sharedState = decodeHashFromUrl(generateSharedUrl(state));
 
-  assert.deepEqual(sharedState.onboarding, state.onboarding);
+  assert.deepEqual(sharedState.onboarding, { ...state.onboarding, misunderstanding: "" });
   assert.equal(sharedState.artifactFormat, "summary");
   assert.equal(sharedState.tone, "warmer");
   assert.deepEqual(sharedState.answerNotes, {

@@ -1,50 +1,44 @@
-import { useCallback, useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   applyResolvedTheme,
   getStoredThemePreference,
-  resolveThemePreference,
   THEME_STORAGE_KEY,
-  ThemePreference,
-  ResolvedTheme,
+  type ThemePreference,
 } from "../lib/appTheme";
 
+const listeners = new Set<() => void>();
+let theme = readTheme(getStoredThemePreference());
+
+function readTheme(preference: ThemePreference) {
+  return { preference, resolvedTheme: applyResolvedTheme(preference) };
+}
+
+function syncTheme(preference: ThemePreference) {
+  theme = readTheme(preference);
+  listeners.forEach((notify) => notify());
+}
+
+function setPreference(preference: ThemePreference) {
+  syncTheme(preference);
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch {
+    // The current tab still honors the choice when storage is blocked.
+  }
+}
+
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+  if (theme.preference === "system") syncTheme("system");
+});
+window.addEventListener("storage", (event) => {
+  if (event.key === THEME_STORAGE_KEY || event.key === null) syncTheme(getStoredThemePreference());
+});
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => listeners.delete(notify);
+}
+
 export function useThemePreference() {
-  const [preference, setPreferenceState] = useState<ThemePreference>(() => getStoredThemePreference());
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
-    resolveThemePreference(getStoredThemePreference())
-  );
-
-  useEffect(() => {
-    const resolved = applyResolvedTheme(preference);
-    setResolvedTheme(resolved);
-
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, preference);
-    } catch {
-      // Theme choice is progressive enhancement; failing storage should not block the app.
-    }
-  }, [preference]);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-
-    const syncSystemTheme = () => {
-      if (preference !== "system") return;
-
-      setResolvedTheme(applyResolvedTheme(preference));
-    };
-
-    mediaQuery.addEventListener("change", syncSystemTheme);
-    return () => mediaQuery.removeEventListener("change", syncSystemTheme);
-  }, [preference]);
-
-  const setPreference = useCallback((nextPreference: ThemePreference) => {
-    setPreferenceState(nextPreference);
-  }, []);
-
-  return {
-    preference,
-    resolvedTheme,
-    setPreference,
-  };
+  return { ...useSyncExternalStore(subscribe, () => theme), setPreference };
 }

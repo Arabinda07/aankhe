@@ -22,12 +22,12 @@ export const SAMPLE_PERSONAL_STATE: ManualState = {
     "M_M_05": "I linger nearby or send something small instead of asking directly",
     "M_M_06": "quiet as distance",
     "M_M_10": "write_first",
-    "M_D_18": "a calm tone and enough time to finish the thought",
+    "M_M_11": "enough time to finish the thought",
   },
   answerNotes: {
     "M_M_10": "If I pause before replying, I am usually trying to give you a careful answer rather than pulling away.",
     "M_M_06": "Keeping this in my private copy to remind myself what tends to get misread when I am tired.",
-    "M_D_18": "If I pause, it usually means I am trying to answer carefully.",
+    "M_M_11": "If I pause, it usually means I am trying to answer carefully.",
   },
   visibilityByQuestion: {
     "M_M_01": "share",
@@ -35,7 +35,7 @@ export const SAMPLE_PERSONAL_STATE: ManualState = {
     "M_M_05": "share",
     "M_M_06": "private",
     "M_M_10": "share",
-    "M_D_18": "hide",
+    "M_M_11": "hide",
   },
 };
 
@@ -52,7 +52,7 @@ export const SAMPLE_WORK_STATE: ManualState = {
   tone: "professional",
   answers: {
     "W_M_01": "pre_read",
-    "W_M_02": "direct_kind",
+    "W_M_02": "direct_private",
     "W_M_03": "autonomy",
     "W_M_04": "clear_marker",
     "W_M_05": ["quiet", "narrow_focus"],
@@ -61,7 +61,7 @@ export const SAMPLE_WORK_STATE: ManualState = {
     "W_M_10": "data",
   },
   answerNotes: {
-    "W_M_01": "Even five bullet points before a meeting helps me bring much sharper questions.",
+    "W_M_01": "Even five bullet points before a meeting help me bring much sharper questions.",
     "W_M_05": "Private reminder: when deadlines stack up, I go heads-down and forget to post status updates.",
   },
   visibilityByQuestion: {
@@ -88,10 +88,10 @@ export const SAMPLE_TALK_STATE: ManualState = {
   artifactFormat: "full",
   tone: "softer",
   answers: {
-    "T_M_01": "get back on the same page before small friction turns into distance",
+    "T_M_01": "to get back on the same page before small friction turns into distance",
     "T_M_03": "we have both been short with each other this week when plans changed last minute",
     "T_M_05": "predictability and knowing we are on the same team",
-    "T_M_06": "check in with a quick heads-up before shifting evening plans",
+    "T_M_06": "a quick heads-up before changing our evening plans",
     "T_M_07": "criticism or trying to control your schedule",
     "T_M_11": "an unhurried walk or quiet evening when neither of us is rushing",
   },

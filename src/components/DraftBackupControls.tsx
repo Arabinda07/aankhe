@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { type ChangeEvent, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { UploadSimple } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
@@ -14,18 +14,27 @@ interface DraftBackupControlsProps {
   mode: ModeId;
   onExportJson: () => string;
   onImportJson: (rawJson: string) => { ok: boolean; mode?: ModeId; error?: string };
-  onRestoredMode?: (mode: ModeId) => void;
 }
 
 export function DraftBackupControls({
   mode,
   onExportJson,
   onImportJson,
-  onRestoredMode,
 }: DraftBackupControlsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // An answer may change while FileReader is still loading the backup.
+  const importCurrent = useRef(onImportJson);
+  useLayoutEffect(() => { importCurrent.current = onImportJson; }, [onImportJson]);
+  const readerRef = useRef<FileReader | null>(null);
+  useEffect(() => () => readerRef.current?.abort(), []);
+  useEffect(() => {
+    if (!statusMessage) return;
+    const timer = window.setTimeout(() => setStatusMessage(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [statusMessage]);
 
   const handleSavePrivateFile = () => {
     try {
@@ -40,9 +49,8 @@ export function DraftBackupControls({
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setStatusMessage("Private draft saved to your device.");
-      window.setTimeout(() => setStatusMessage(null), 4000);
     } catch {
       setErrorMessage("Could not save the draft file.");
     }
@@ -52,23 +60,16 @@ export function DraftBackupControls({
     const file = event.target.files?.[0];
     if (!file) return;
 
+    event.target.value = "";
+    readerRef.current?.abort();
     const reader = new FileReader();
+    readerRef.current = reader;
     reader.onload = () => {
       const content = typeof reader.result === "string" ? reader.result : "";
-      const result = onImportJson(content);
+      const result = importCurrent.current(content);
       if (!result.ok) {
         setStatusMessage(null);
         setErrorMessage(result.error || "Could not restore this draft file.");
-      } else {
-        setErrorMessage(null);
-        setStatusMessage("Draft restored into this browser tab.");
-        window.setTimeout(() => setStatusMessage(null), 4000);
-        if (result.mode && onRestoredMode) {
-          onRestoredMode(result.mode);
-        }
-      }
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
       }
     };
     reader.onerror = () => {

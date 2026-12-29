@@ -32,7 +32,13 @@ export function ExportControls({
           disabled={isExporting}
         >
           <FileArrowDown size={20} weight="light" />
-          {isExporting ? "Exporting..." : viewMode === "private" ? "Save private image" : "Save included image"}
+          {/* Reserve the label width so a second click cannot land on Print. */}
+          <span className="grid place-items-center">
+            <span className={isExporting ? "invisible col-start-1 row-start-1" : undefined}>
+              {viewMode === "private" ? "Save private image" : "Save included image"}
+            </span>
+            {isExporting && <span className="col-start-1 row-start-1">Exporting...</span>}
+          </span>
         </SoftButton>
         <SoftButton
           variant="secondary"

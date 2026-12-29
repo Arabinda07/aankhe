@@ -6,7 +6,7 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-parichay-footer-border bg-parichay-footer pb-[calc(var(--mobile-nav-total)+1rem)] sm:pb-0">
+    <footer className="border-t border-parichay-footer-border bg-parichay-footer pb-[var(--safe-area-bottom)]">
       <div className="mx-auto flex max-w-7xl flex-row flex-wrap items-center justify-center gap-x-8 gap-y-2 px-6 py-6 sm:py-8 lg:justify-between">
         <nav
           aria-label="Footer"

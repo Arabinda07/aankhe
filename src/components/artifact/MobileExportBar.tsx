@@ -1,6 +1,5 @@
 import { Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { useIsMobile } from "../../hooks/useIsMobile";
 
 interface MobileExportBarProps {
   copied: boolean;
@@ -19,12 +18,8 @@ export function MobileExportBar({
   onCopyLink,
   onExportImage,
 }: MobileExportBarProps) {
-  const isMobile = useIsMobile();
-
-  if (!isMobile) return null;
-
   return (
-    <div className="sticky z-40 -mx-6 flex min-w-0 max-w-[calc(100%+3rem)] items-center gap-3 border-t border-parichay-border bg-parichay-surface px-5 py-3 bottom-[var(--mobile-nav-total)]">
+    <div className="sticky bottom-0 z-40 sm:hidden -mx-6 flex min-w-0 max-w-[calc(100%+3rem)] items-center gap-3 border-t border-parichay-border bg-parichay-surface px-5 pt-3 pb-[calc(0.75rem+var(--safe-area-bottom))]">
       <button
         type="button"
         onClick={onCopyLink}

@@ -17,7 +17,8 @@ export function useSwipeBack({ enabled, onBack }: SwipeBackOptions) {
   const swipe = useRef<SwipeState | null>(null);
 
   const onPointerDown = useCallback((event: React.PointerEvent<HTMLElement>) => {
-    if (!enabled || event.pointerType === "mouse" || event.clientX > 24) return;
+    if (!enabled || event.pointerType === "mouse" || event.clientX <= 24 || event.clientX > 56 ||
+      (event.target instanceof Element && event.target.closest("input,textarea,button,a,[role=radio]"))) return;
 
     swipe.current = {
       id: event.pointerId,
@@ -43,7 +44,7 @@ export function useSwipeBack({ enabled, onBack }: SwipeBackOptions) {
   }, [onBack]);
 
   return {
-    onPointerCancel: finishSwipe,
+    onPointerCancel: () => { swipe.current = null; },
     onPointerUp: finishSwipe,
     onPointerDown,
   };

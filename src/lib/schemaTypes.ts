@@ -5,7 +5,7 @@
 
 export type ModeId = "me" | "work" | "talk" | "us";
 
-export type QuestionType = "text" | "textarea" | "select" | "multiSelect" | "scale" | "rank" | "pairedChoice" | "yesNoMaybe";
+export type QuestionType = "text" | "textarea" | "select" | "multiSelect" | "scale" | "pairedChoice";
 
 export type Visibility = "share" | "private" | "hide";
 
@@ -44,7 +44,6 @@ export interface Question {
   depth?: QuestionDepth;
   priority?: number;
   dimension?: string;
-  answerIntent?: "reflective" | "administrative";
   options?: Array<string | QuestionOption>;
   min?: number;
   max?: number;
@@ -78,6 +77,8 @@ export interface ManualState {
   visibilityByQuestion: Record<string, Visibility>;
   storageMode: StorageMode;
   onboarding?: OnboardingContext;
+  lastPublicFormat?: "summary" | "full";
+  excludedSections?: string[];
   artifactFormat?: ArtifactFormat;
   tone?: TonePreference;
   updatedAt: string;
@@ -96,6 +97,7 @@ export interface ComposedSection {
 }
 
 export interface ComposedManual {
+  updatedAt: string;
   id: string;
   mode: ModeId;
   title: string;

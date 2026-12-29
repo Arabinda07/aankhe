@@ -8,6 +8,7 @@ import {
   PROTOCOL_MANIFEST,
 } from "./protocolManifest.ts";
 import type { ManualDepth, ModeId, Question } from "./schemaTypes.ts";
+import { SAMPLE_STATES_BY_MODE } from "./sampleState.ts";
 
 const modes: ModeId[] = ["me", "work", "talk", "us"];
 
@@ -34,9 +35,29 @@ test("manual depth controls the active question count for every mode", () => {
 test("every full manifest contains 12 mvp questions and 24 deep questions", () => {
   for (const mode of modes) {
     const questions = PROTOCOL_MANIFEST[mode].questions;
+    const priorities = questions.filter(q => q.depth === "mvp").map(q => q.priority);
+    assert.ok(priorities.every(Number.isInteger), `${mode} missing priority`);
+    assert.equal(new Set(priorities).size, priorities.length, `${mode} duplicate priority`);
 
     assert.equal(questions.filter((question) => question.depth === "mvp").length, 12, `${mode} mvp count`);
     assert.equal(questions.filter((question) => question.depth === "deep").length, 24, `${mode} deep count`);
+  }
+});
+
+test("each live sample uses active questions and valid options for its depth", () => {
+  for (const [mode, state] of Object.entries(SAMPLE_STATES_BY_MODE)) {
+    assert.equal(mode, state.mode);
+    const { questions } = getModeConfigForDepth(state.mode, state.onboarding?.depth);
+    for (const id of Object.keys({ ...state.answers, ...state.answerNotes, ...state.visibilityByQuestion })) {
+      const question = questions.find(q => q.id === id);
+      assert.ok(question, `${mode} sample has inactive question ${id}`);
+      if (!question.options) continue;
+      const value = state.answers[id];
+      assert.equal(Array.isArray(value), question.type === "multiSelect", id);
+      for (const item of Array.isArray(value) ? value : [value]) {
+        assert.ok(question.options.some(option => getOptionValue(option) === item), `${id} invalid value ${item}`);
+      }
+    }
   }
 });
 

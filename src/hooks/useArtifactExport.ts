@@ -3,72 +3,83 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { type RefObject, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { ManualViewMode } from "../lib/visibilityPolicy";
 
 export function useArtifactExport(
   artifactRef: RefObject<HTMLElement | null>,
   mode: string,
-  secureSharedUrl: string,
-  viewMode: ManualViewMode
+  sharedUrl: string,
+  exportMode: ManualViewMode
 ) {
+  const exporting = useRef(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
   const [exportError, setExportError] = useState(false);
+  const [copy, setCopy] = useState<{ text: string; ok: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!copy?.ok) return;
+    const timer = window.setTimeout(() => setCopy(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copy]);
 
   const exportAsImage = async () => {
-    if (!artifactRef.current) return;
+    const source = artifactRef.current;
+    if (!source || exporting.current) return;
+    exporting.current = true;
     setIsExporting(true);
     setExportError(false);
-    document.documentElement.setAttribute("data-exporting", "true");
+    const frame = document.createElement("div");
     try {
-      const pageColor =
-        getComputedStyle(document.documentElement).getPropertyValue("--color-page").trim() ||
-        getComputedStyle(document.body).backgroundColor ||
-        "transparent";
+      // Keep the on-screen scroll position and freeze exactly the approved copy.
+      const target = source.cloneNode(true) as HTMLElement;
+      target.removeAttribute("data-print-root");
+      frame.dataset.exporting = "true";
+      frame.inert = true;
+      frame.append(target);
+      document.body.append(frame);
       const { toPng } = await import("html-to-image");
-      const dataUrl = await toPng(artifactRef.current, {
-        cacheBust: true,
-        backgroundColor: pageColor,
-        pixelRatio: 2
+      await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      await document.fonts.ready;
+      if (source !== artifactRef.current) return;
+      const dataUrl = await toPng(target, {
+        backgroundColor: getComputedStyle(target).backgroundColor,
+        pixelRatio: Math.min(2, Math.sqrt(16_000_000 / (target.offsetWidth * target.offsetHeight))),
       });
+      if (source !== artifactRef.current) return;
+      if (!dataUrl.startsWith("data:image/png")) throw new Error("Image too large");
       const link = document.createElement("a");
-      link.download = `parichay-${viewMode}-intro-${mode}.png`;
+      link.download = `parichay-${exportMode}-intro-${mode}.png`;
       link.href = dataUrl;
       link.click();
-    } catch (err) {
-      console.error("Oops, something went wrong!", err);
+    } catch {
       setExportError(true);
     } finally {
+      frame.remove();
+      exporting.current = false;
       setIsExporting(false);
-      document.documentElement.removeAttribute("data-exporting");
     }
   };
 
-  const printManual = () => {
-    window.print();
-  };
-
-  const copyLink = async () => {
+  const copyText = async (text: string) => {
+    if (!sharedUrl) return;
     try {
-      await navigator.clipboard.writeText(secureSharedUrl);
-      setCopyError(false);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopy({ text, ok: true });
     } catch {
-      setCopied(false);
-      setCopyError(true);
+      setCopy({ text, ok: false });
     }
   };
 
   return {
     isExporting,
-    copied,
-    copyError,
+    copied: copy?.ok === true && copy.text === sharedUrl,
+    copiedMessage: copy?.ok ? copy.text : "",
+    failedCopy: copy && !copy.ok && copy.text.endsWith(sharedUrl) ? copy.text : "",
     exportError,
     exportAsImage,
-    printManual,
-    copyLink
+    printManual: () => window.print(),
+    copyLink: () => copyText(sharedUrl),
+    copyMessage: copyText,
   };
 }

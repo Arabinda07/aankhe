@@ -1,85 +1,64 @@
-import { useCallback, useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-type InstallPromptStatus = "native-ready" | "ios" | "installed" | "fallback";
+const displayMode = window.matchMedia?.("(display-mode: standalone)");
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const listeners = new Set<() => void>();
+let pending: BeforeInstallPromptEvent | null = null;
+let installed = false;
 
-function isIOSDevice() {
-  if (typeof navigator === "undefined") return false;
-  const userAgent = navigator.userAgent.toLowerCase();
-  return /iphone|ipad|ipod/.test(userAgent) || (userAgent.includes("macintosh") && navigator.maxTouchPoints > 1);
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => listeners.delete(notify);
 }
 
-function isStandaloneDisplay() {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+function notifyAll() {
+  listeners.forEach((notify) => notify());
 }
 
-function getDismissedState() {
-  if (typeof localStorage === "undefined") return false;
-  return localStorage.getItem("parichay-install-dismissed") === "true";
+// Capture the browser's one-shot event before the lazy install sheet mounts.
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installed = false;
+  pending = event as BeforeInstallPromptEvent;
+  notifyAll();
+});
+window.addEventListener("appinstalled", () => {
+  installed = true;
+  pending = null;
+  notifyAll();
+});
+displayMode?.addEventListener?.("change", notifyAll);
+
+function getStatus() {
+  if (installed || displayMode?.matches || (navigator as Navigator & { standalone?: boolean }).standalone) {
+    return "installed";
+  }
+  if (pending) return "native-ready";
+  return isIOS ? "ios" : "fallback";
+}
+
+async function prompt() {
+  const event = pending;
+  if (!event) return false;
+  pending = null;
+  notifyAll();
+  try {
+    await event.prompt();
+    await event.userChoice;
+    return true;
+  } catch {
+    // Show manual installation instructions if the browser withdrew its prompt.
+    return false;
+  }
 }
 
 export function useInstallPrompt() {
-  const [event, setEvent] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isDismissed, setIsDismissed] = useState(getDismissedState);
-  const [isStandalone, setIsStandalone] = useState(isStandaloneDisplay);
-  const isIOS = isIOSDevice();
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const displayMode = window.matchMedia("(display-mode: standalone)");
-    const updateStandalone = () => setIsStandalone(isStandaloneDisplay());
-
-    const handleBeforeInstallPrompt = (installEvent: Event) => {
-      installEvent.preventDefault();
-      setEvent(installEvent as BeforeInstallPromptEvent);
-    };
-
-    updateStandalone();
-    displayMode.addEventListener("change", updateStandalone);
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    return () => {
-      displayMode.removeEventListener("change", updateStandalone);
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    };
-  }, []);
-
-  const dismiss = useCallback(() => {
-    localStorage.setItem("parichay-install-dismissed", "true");
-    setIsDismissed(true);
-  }, []);
-
-  const prompt = useCallback(async () => {
-    if (!event) return;
-
-    await event.prompt();
-    const choice = await event.userChoice;
-    if (choice.outcome === "accepted") {
-      dismiss();
-    }
-    setEvent(null);
-  }, [dismiss, event]);
-
-  const status: InstallPromptStatus = isStandalone
-    ? "installed"
-    : event && !isIOS
-      ? "native-ready"
-      : isIOS
-        ? "ios"
-        : "fallback";
-
-  return {
-    canPrompt: status === "native-ready",
-    dismiss,
-    isDismissed,
-    isIOS,
-    isReady: status === "native-ready" && !isDismissed,
-    isStandalone,
-    prompt,
-    status,
-  };
+  const status = useSyncExternalStore(subscribe, getStatus);
+  return { status, canPrompt: status === "native-ready", isStandalone: status === "installed", prompt };
 }

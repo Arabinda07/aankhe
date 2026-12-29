@@ -10,20 +10,21 @@ import { BottomSheet } from "./primitives/BottomSheet";
 interface InstallSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  restoreFocus: () => void;
 }
 
-export function InstallSheet({ open, onOpenChange }: InstallSheetProps) {
+export function InstallSheet({ open, onOpenChange, restoreFocus }: InstallSheetProps) {
   const { canPrompt, isStandalone, prompt, status } = useInstallPrompt();
 
   const handleInstall = async () => {
-    await prompt();
-    onOpenChange(false);
+    if (await prompt()) onOpenChange(false);
   };
 
   return (
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
+      restoreFocus={restoreFocus}
       title="Install Parichay"
       description="Keep Parichay one tap away."
     >

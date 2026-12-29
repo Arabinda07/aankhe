@@ -27,34 +27,10 @@
     <meta name="twitter:description" content="Create a personal intro page for the way you work, communicate, and want to be understood. No account needed." />
     <meta name="twitter:image" content="https://parichay-your-story.vercel.app/twitter-image.png" />
     <meta name="twitter:image:alt" content="Parichay private manual studio preview" />
-    <link rel="preload" href="/fonts/Geist[wght].woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/SourceSerif4Variable-Italic.otf.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/SourceSerif4Variable-Roman.otf.woff2" as="font" type="font/woff2" crossorigin />
     <style>
-      @font-face {
-        font-family: "Geist";
-        src: url("/fonts/Geist[wght].woff2") format("woff2");
-        font-display: swap;
-        font-style: normal;
-        font-weight: 100 900;
-      }
-
-      @font-face {
-        font-family: "Source Serif 4";
-        src: url("/fonts/SourceSerif4Variable-Italic.otf.woff2") format("woff2");
-        font-display: optional;
-        font-style: italic;
-        font-weight: 200 900;
-      }
-
-      @font-face {
-        font-family: "Source Serif 4 Fallback";
-        src: local("Iowan Old Style"), local("Palatino Linotype"), local("URW Palladio L"), local("P052"), local("Georgia");
-        size-adjust: 96%;
-        ascent-override: 93%;
-        descent-override: 26%;
-        line-gap-override: 0%;
-      }
-
       :root {
         --initial-page: oklch(0.96 0.012 60);
         --initial-surface: oklch(0.983 0.012 68);
@@ -126,7 +102,7 @@
 
         var resolved = preference;
         if (preference === "system") {
-          resolved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          resolved = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
 
         document.documentElement.classList.toggle("dark", resolved === "dark");

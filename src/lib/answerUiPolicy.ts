@@ -7,47 +7,24 @@ import type { Question, Visibility } from "./schemaTypes";
 
 export type AnswerComponent =
   | "radioCards"
-  | "nativeSelect"
   | "multiSelectCards"
-  | "pairedChoice"
   | "labeledScale"
-  | "rankedChoice"
   | "shortText"
-  | "textarea"
-  | "segmentedTriState";
+  | "textarea";
 
 export interface SensitiveSkipAction {
   visibility: Visibility;
   shouldClearAnswer: boolean;
 }
 
-const DROPDOWN_OPTION_THRESHOLD = 8;
-
-export function shouldUseDropdownForQuestion(question: Question): boolean {
-  if (question.type !== "select") {
-    return false;
-  }
-
-  if (question.defaultVisibility === "private") {
-    return false;
-  }
-
-  return question.answerIntent === "administrative" && (question.options?.length ?? 0) > DROPDOWN_OPTION_THRESHOLD;
-}
-
 export function getAnswerComponentForQuestion(question: Question): AnswerComponent {
-  if (question.type === "select") {
-    return shouldUseDropdownForQuestion(question) ? "nativeSelect" : "radioCards";
-  }
-
-  const componentByType: Record<Exclude<Question["type"], "select">, AnswerComponent> = {
+  const componentByType: Record<Question["type"], AnswerComponent> = {
+    select: "radioCards",
     multiSelect: "multiSelectCards",
-    pairedChoice: "pairedChoice",
+    pairedChoice: "radioCards",
     scale: "labeledScale",
-    rank: "rankedChoice",
     text: "shortText",
     textarea: "textarea",
-    yesNoMaybe: "segmentedTriState",
   };
 
   return componentByType[question.type];

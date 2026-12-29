@@ -6,10 +6,11 @@
 import LZString from "lz-string";
 import { ManualState } from "./schemaTypes";
 import { createShareSafeState } from "./visibilityPolicy";
+import { parseManualState } from "./parseManualState";
 
 export function encodeState(state: ManualState): string {
   try {
-    const json = JSON.stringify(state);
+    const json = JSON.stringify(createShareSafeState(state));
     return LZString.compressToEncodedURIComponent(json);
   } catch (e) {
     console.error("Failed to encode state:", e);
@@ -19,36 +20,38 @@ export function encodeState(state: ManualState): string {
 
 export function decodeState(encoded: string): ManualState | null {
   try {
+    if (encoded.length > 65536 || !/^[A-Za-z0-9+$-]+$/.test(encoded)) return null;
     const decompressed = LZString.decompressFromEncodedURIComponent(encoded);
     if (!decompressed) return null;
-    return JSON.parse(decompressed) as ManualState;
-  } catch (e) {
-    console.error("Failed to decode state:", e);
+    const parsed = parseManualState(JSON.parse(decompressed));
+    return parsed && createShareSafeState(parsed);
+  } catch {
     return null;
   }
 }
 
-export function readStateFromHash(): ManualState | null {
-  const hash = window.location.hash;
-  if (!hash.startsWith("#s=")) return null;
-  const encoded = hash.substring(3);
-  return decodeState(encoded);
-}
-
 export function writeStateToHash(state: ManualState) {
-  const encoded = encodeState(createShareSafeState(state));
-  if (encoded) {
-    const newHash = `#s=${encoded}`;
-    // Replace state to avoid clogging history during every answer
-    window.history.replaceState(null, "", newHash);
-  }
+  const encoded = encodeState(state);
+  if (!encoded || encoded.length > 65536) throw new Error("Could not sync this link");
+  const hash = `#s=${encoded}`;
+  if (window.location.hash === hash) return;
+  window.history.replaceState(window.history.state, "", hash);
+  if (window.location.hash !== hash) throw new Error("Browser ignored the address change");
 }
 
 export function clearStateFromHash() {
-  window.history.replaceState(null, "", window.location.pathname);
+  if (!window.location.hash.startsWith("#s=")) return true;
+  try {
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    return !window.location.hash.startsWith("#s=");
+  } catch {
+    // A browser history quota can block both the original write and cleanup.
+    return false;
+  }
 }
 
 export function generateSharedUrl(state: ManualState): string {
-  const encoded = encodeState(createShareSafeState(state));
+  const encoded = encodeState(state);
+  if (!encoded || encoded.length > 65536) return "";
   return window.location.origin + window.location.pathname + `#s=${encoded}`;
 }

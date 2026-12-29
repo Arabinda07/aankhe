@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import type { ArtifactFormat, ModeConfig, TonePreference } from "../../lib/schemaTypes";
 import type { ManualViewMode } from "../../lib/visibilityPolicy";
 import type { ArtifactStudioPolicy } from "../../lib/artifactStudioPolicy";
 import * as RadioGroup from "@radix-ui/react-radio-group";
-import * as Tabs from "@radix-ui/react-tabs";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { cn } from "../../lib/utils";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -16,8 +15,6 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 interface VisibilityControlsProps {
   config: ModeConfig;
   policy: ArtifactStudioPolicy;
-  viewMode: ManualViewMode;
-  onViewModeChange: (viewMode: ManualViewMode) => void;
   onSectionToggle: (sectionId: string) => void;
   onFormatChange: (format: ArtifactFormat) => void;
   onToneChange: (tone: TonePreference) => void;
@@ -26,8 +23,6 @@ interface VisibilityControlsProps {
 export function VisibilityControls({
   config,
   policy,
-  viewMode,
-  onViewModeChange,
   onSectionToggle,
   onFormatChange,
   onToneChange,
@@ -36,7 +31,7 @@ export function VisibilityControls({
     <div className="space-y-6">
       <VisibilitySummary policy={policy} />
       <SectionPicker config={config} policy={policy} onSectionToggle={onSectionToggle} />
-      <ShareFormatPicker policy={policy} onFormatChange={onFormatChange} onViewModeChange={onViewModeChange} viewMode={viewMode} />
+      <ShareFormatPicker policy={policy} onFormatChange={onFormatChange} />
       <ToneOptionsDisclosure policy={policy} onToneChange={onToneChange} />
     </div>
   );
@@ -54,19 +49,34 @@ export function PreviewModeToggle({
   return (
     <div className="rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
       <h3 className="type-panel-title mb-4 text-parichay-heading">Preview mode</h3>
-      <Tabs.Root value={viewMode} onValueChange={(value) => onViewModeChange(value as ManualViewMode)}>
-        <Tabs.List className="flex w-fit rounded-sm border border-parichay-border bg-parichay-control-selected p-1" aria-label="Preview mode">
-          <PreviewModeTab value="included" viewMode={viewMode}>What they see</PreviewModeTab>
-          <PreviewModeTab value="private" viewMode={viewMode}>What I see</PreviewModeTab>
-        </Tabs.List>
-      </Tabs.Root>
+      <RadioGroup.Root
+        aria-label="Preview mode"
+        value={viewMode}
+        onValueChange={(value) => onViewModeChange(value as ManualViewMode)}
+        className="flex w-fit rounded-sm border border-parichay-border bg-parichay-control-selected p-1"
+      >
+        {(["included", "private"] as const).map((value) => (
+          <RadioGroup.Item
+            key={value}
+            value={value}
+            className={cn(
+              "type-ui-label min-h-11 rounded-sm px-4 py-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
+              viewMode === value ? "bg-parichay-control text-parichay-text shadow-sm" : "text-parichay-muted hover:bg-parichay-control-hover hover:text-parichay-text"
+            )}
+          >
+            {value === "included" ? "What they see" : "What I see"}
+          </RadioGroup.Item>
+        ))}
+      </RadioGroup.Root>
       <div className="mt-3 space-y-2">
         <p className="type-caption text-parichay-muted">
-          {policy.previewDescription}
+          {viewMode === "included"
+            ? "Reviewing included answers. Private and omitted answers are removed."
+            : "Private answers appear here. Only Private copy includes them in images and PDFs."}
         </p>
         {!policy.manual.hasPrivateItems && (
           <p className="type-caption text-parichay-sandal">
-            No answers are marked private, so both views are identical.
+            No answers are marked private.
           </p>
         )}
       </div>
@@ -74,53 +84,23 @@ export function PreviewModeToggle({
   );
 }
 
-function PreviewModeTab({
-  value,
-  viewMode,
-  children,
-}: {
-  value: ManualViewMode;
-  viewMode: ManualViewMode;
-  children: ReactNode;
-}) {
-  return (
-    <Tabs.Trigger
-      value={value}
-      className={cn(
-        "type-ui-label min-h-11 rounded-sm px-4 py-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-        viewMode === value ? "bg-parichay-control text-parichay-text shadow-sm" : "text-parichay-muted hover:bg-parichay-control-hover hover:text-parichay-text"
-      )}
-    >
-      {children}
-    </Tabs.Trigger>
-  );
-}
-
-export function ShareFormatPicker({
+function ShareFormatPicker({
   policy,
-  viewMode,
   onFormatChange,
-  onViewModeChange,
 }: {
   policy: ArtifactStudioPolicy;
-  viewMode: ManualViewMode;
   onFormatChange: (format: ArtifactFormat) => void;
-  onViewModeChange: (viewMode: ManualViewMode) => void;
 }) {
   const { manual } = policy;
   const prefersReducedMotion = useReducedMotion();
-  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] };
+  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 
   return (
     <section className="space-y-4 rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
       <h3 className="type-panel-title text-parichay-heading">Share format</h3>
       <RadioGroup.Root
         value={manual.artifactFormat}
-        onValueChange={(value) => {
-          const format = value as ArtifactFormat;
-          onFormatChange(format);
-          onViewModeChange(getViewModeForFormat(format, viewMode));
-        }}
+        onValueChange={(value) => onFormatChange(value as ArtifactFormat)}
         aria-label="Share format"
         className="grid gap-2"
       >
@@ -217,9 +197,9 @@ export function VisibilitySummary({ policy }: { policy: ArtifactStudioPolicy }) 
         </div>
       </div>
       <p className="type-caption text-parichay-muted">
-        Included answers can be shared. Private answers stay here. Omitted answers are left out.
+        Links contain only included answers. Private answers can appear in a local Private copy. Omitted answers stay out.
       </p>
-      {policy.showSafeToSendNote && (
+      {policy.sharedUrl && (
         <p className="type-ui-label rounded-sm border border-parichay-sandal/25 bg-parichay-sandal-soft px-3 py-2 text-parichay-sandal">
           This version is ready to send.
         </p>
@@ -238,7 +218,7 @@ export function ToneOptionsDisclosure({
   const [isOpen, setIsOpen] = useState(false);
   const { manual } = policy;
   const prefersReducedMotion = useReducedMotion();
-  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] };
+  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 
   return (
     <section className="rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
@@ -294,8 +274,4 @@ export function ToneOptionsDisclosure({
       )}
     </section>
   );
-}
-
-function getViewModeForFormat(format: ArtifactFormat, currentViewMode: ManualViewMode): ManualViewMode {
-  return format === "private" ? "private" : currentViewMode;
 }

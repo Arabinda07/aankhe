@@ -19,9 +19,10 @@ const InstallSheet = lazy(() =>
 interface MobileHeaderMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  restoreFocus: () => void;
 }
 
-export function MobileHeaderMenu({ open, onOpenChange }: MobileHeaderMenuProps) {
+export function MobileHeaderMenu({ open, onOpenChange, restoreFocus }: MobileHeaderMenuProps) {
   const { isStandalone } = useInstallPrompt();
   const [isInstallSheetOpen, setIsInstallSheetOpen] = useState(false);
   const [shouldLoadInstallSheet, setShouldLoadInstallSheet] = useState(false);
@@ -40,6 +41,7 @@ export function MobileHeaderMenu({ open, onOpenChange }: MobileHeaderMenuProps) 
         contentId="mobile-header-menu"
         open={open}
         onOpenChange={onOpenChange}
+        restoreFocus={restoreFocus}
         title="Menu"
         description="Navigation and app actions."
       >
@@ -73,6 +75,7 @@ export function MobileHeaderMenu({ open, onOpenChange }: MobileHeaderMenuProps) 
           <InstallSheet
             open={isInstallSheetOpen}
             onOpenChange={setIsInstallSheetOpen}
+            restoreFocus={restoreFocus}
           />
         </Suspense>
       )}

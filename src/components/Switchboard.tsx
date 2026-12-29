@@ -3,12 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback } from "react";
+import { lazy, useCallback } from "react";
 import { ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 import type { ModeId, OnboardingContext } from "../lib/schemaTypes";
 import { SoftButton } from "./SoftButton";
 import { SwitchboardSetup } from "./SwitchboardSetup";
-import { SampleIntroShowcase } from "./SampleIntroShowcase";
+import { BelowFold } from "./BelowFold";
+
+const SampleIntroShowcase = lazy(() =>
+  import("./SampleIntroShowcase").then(({ SampleIntroShowcase }) => ({ default: SampleIntroShowcase }))
+);
 
 interface SwitchboardProps {
   onStart: (mode: ModeId, onboarding?: OnboardingContext) => void;
@@ -74,7 +78,9 @@ export function Switchboard({
         <SwitchboardSetup onStart={onStart} onManualIntentPreload={onManualIntentPreload} />
       </section>
 
-      <SampleIntroShowcase onStart={onStart} onManualIntentPreload={onManualIntentPreload} />
+      <BelowFold>
+        <SampleIntroShowcase onStart={onStart} onManualIntentPreload={onManualIntentPreload} />
+      </BelowFold>
     </div>
   );
 }

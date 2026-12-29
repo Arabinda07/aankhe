@@ -2,6 +2,7 @@ import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Monitor } from "@phosphor-icons/react/dist/csr/Monitor";
 import { Moon } from "@phosphor-icons/react/dist/csr/Moon";
 import { Sun } from "@phosphor-icons/react/dist/csr/Sun";
+import type { ReactElement } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ThemePreference } from "../lib/appTheme";
 import { useThemePreference } from "../hooks/useThemePreference";
@@ -17,18 +18,12 @@ const THEME_OPTIONS: Array<{
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
-export function ThemeSwitcher() {
-  const { preference, resolvedTheme, setPreference } = useThemePreference();
-  const ActiveIcon = preference === "system" ? Monitor : resolvedTheme === "dark" ? Moon : Sun;
+export default function ThemeSwitcher({ children }: { children: ReactElement }) {
+  const { preference, setPreference } = useThemePreference();
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        aria-label={`Theme: ${preference}`}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-      >
-        <ActiveIcon size={20} weight="light" />
-      </DropdownMenu.Trigger>
+    <DropdownMenu.Root defaultOpen>
+      <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
 
       <DropdownMenu.Portal>
         <DropdownMenu.Content

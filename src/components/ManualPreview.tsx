@@ -17,10 +17,10 @@ interface ManualPreviewProps {
 
 export function ManualPreview({ manual, mode, className }: ManualPreviewProps) {
   return (
-    <div data-mode={mode} className={cn("manual-preview-shell bg-parichay-paper md:rounded-bezel-inner md:border md:border-parichay-paper-border p-8 md:p-14 lg:p-16 overflow-y-auto max-h-[100dvh]", className)}>
-      <div className="max-w-3xl mx-auto space-y-20">
+    <div data-mode={mode} className={cn("manual-preview-shell [overflow-wrap:anywhere] bg-parichay-paper md:rounded-bezel-inner md:border md:border-parichay-paper-border p-8 md:p-14 lg:p-16 overflow-y-auto max-h-[100dvh]", className)}>
+      <div className="max-w-3xl mx-auto space-y-20 print:space-y-8">
         {/* Header */}
-        <div className="space-y-6 border-b border-parichay-paper-border pb-16 text-center">
+        <div className="space-y-6 border-b border-parichay-paper-border pb-16 print:pb-6 text-center">
           <p className="type-eyebrow text-parichay-sandal">
             {manual.subtitle}
           </p>
@@ -29,11 +29,11 @@ export function ManualPreview({ manual, mode, className }: ManualPreviewProps) {
           </h1>
           <div className="type-meta flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-parichay-muted">
             <span>For {manual.audience}</span>
-            <span>{new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</span>
+            <span>{new Date(manual.updatedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</span>
           </div>
         </div>
 
-        {manual.artifactFormat !== "summary" && (
+        {manual.sections.length > 0 && manual.artifactFormat !== "summary" && (
           <section className="mx-auto max-w-2xl space-y-5 py-4 text-center">
             <h2 className="type-meta text-parichay-muted mb-5 text-center">CONTEXT</h2>
             <div className="space-y-6">
@@ -55,7 +55,7 @@ export function ManualPreview({ manual, mode, className }: ManualPreviewProps) {
         )}
 
         {/* Sections */}
-        <div className="space-y-24 py-12">
+        <div className="space-y-24 py-12 print:space-y-10 print:py-0 print:break-after-avoid empty:hidden">
           {manual.sections.map((section: ComposedSection) => (
             <section key={section.id} className="grid md:grid-cols-[1fr_2fr] gap-10 md:gap-16 items-start">
               <div className="space-y-4 md:sticky md:top-8">
@@ -77,7 +77,7 @@ export function ManualPreview({ manual, mode, className }: ManualPreviewProps) {
                         )}
                       >
                         {detail.isPrivate && (
-                          <span className="shrink-0 mt-[0.3em] text-parichay-private" aria-hidden="true" title="Private">
+                          <span className="shrink-0 mt-[0.3em] text-parichay-private" role="img" aria-label="Private answer" title="Private">
                             <LockKey size={20} weight="light" />
                           </span>
                         )}
@@ -91,14 +91,18 @@ export function ManualPreview({ manual, mode, className }: ManualPreviewProps) {
           ))}
         </div>
 
-        {manual.answeredCount === 0 && (
+        {manual.sections.length === 0 && (
           <div className="text-center py-20 space-y-5">
             <BrandIllustration name="blank-artifact" className="mx-auto h-40 w-auto" />
-            <p className="type-artifact-prose text-parichay-text-soft">Your intro will start taking shape here.</p>
+            <p className="type-artifact-prose text-parichay-text-soft">
+              {manual.answeredCount === 0
+                ? "Your intro will start taking shape here."
+                : "No answers appear in this view. Check your sections and the visibility of each answer."}
+            </p>
           </div>
         )}
 
-        <div className="pt-16 pb-8 border-t border-parichay-paper-border text-center">
+        <div className="pt-16 pb-8 print:pt-6 print:pb-0 print:break-inside-avoid border-t border-parichay-paper-border text-center">
           <p className="type-meta text-parichay-muted/70">
             Made with Parichay. No account. No database.
           </p>

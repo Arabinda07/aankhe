@@ -5,7 +5,6 @@
 
 import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { Briefcase } from "@phosphor-icons/react/dist/csr/Briefcase";
-import { ChatCenteredText } from "@phosphor-icons/react/dist/csr/ChatCenteredText";
 import { EnvelopeSimple } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { Handshake } from "@phosphor-icons/react/dist/csr/Handshake";
@@ -13,7 +12,6 @@ import { UsersThree } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import type React from "react";
 import { useMemo, useState } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { ManualDepth, ModeId, OnboardingContext } from "../lib/schemaTypes";
 import { cn } from "../lib/utils";
 import { SoftButton } from "./SoftButton";
@@ -23,7 +21,7 @@ interface SwitchboardSetupProps {
   onManualIntentPreload: () => void;
 }
 
-type RecipientId = "manager" | "teammate" | "partner" | "friend" | "talk" | "self" | "sync";
+type RecipientId = "manager" | "partner" | "talk" | "sync";
 type SetupStep = 0 | 1 | 2;
 
 interface RecipientOption {
@@ -204,9 +202,6 @@ function ChoiceCard({
   icon: React.ReactNode;
   onClick: () => void;
 }) {
-  const prefersReducedMotion = useReducedMotion();
-  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] };
-
   return (
     <button
       type="button"
@@ -222,19 +217,9 @@ function ChoiceCard({
       <span className="mb-3 flex items-center justify-between gap-4">
         <span className="type-ui-label flex items-center gap-2">
           {title}
-          <AnimatePresence>
-            {active && (
-              <motion.span
-                initial={{ scale: 0.5, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.5, opacity: 0 }}
-                transition={transition}
-                className="text-parichay-accent flex items-center"
-              >
-                <CheckCircle size={16} weight="fill" aria-label="Selected" />
-              </motion.span>
-            )}
-          </AnimatePresence>
+          <CheckCircle size={16} weight="fill" aria-hidden="true"
+            className={cn("text-parichay-accent motion-safe:transition-[opacity,scale]", !active && "scale-50 opacity-0")}
+          />
         </span>
         <span aria-hidden="true" className={cn("transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1", active ? "text-parichay-accent" : "text-parichay-muted")}>{icon}</span>
       </span>
@@ -247,9 +232,6 @@ function ChoiceCard({
 }
 
 function SmallChoice({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  const prefersReducedMotion = useReducedMotion();
-  const transition = prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] };
-
   return (
     <button
       type="button"
@@ -264,19 +246,9 @@ function SmallChoice({ active, onClick, children }: { active: boolean; onClick: 
     >
       <span className="flex items-center gap-2">
         {children}
-        <AnimatePresence>
-          {active && (
-            <motion.span
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.5, opacity: 0 }}
-              transition={transition}
-              className="flex items-center"
-            >
-              <CheckCircle size={16} weight="fill" aria-label="Selected" />
-            </motion.span>
-          )}
-        </AnimatePresence>
+        <CheckCircle size={16} weight="fill" aria-hidden="true"
+          className={cn("motion-safe:transition-[opacity,scale]", !active && "scale-50 opacity-0")}
+        />
       </span>
     </button>
   );

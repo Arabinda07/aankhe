@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimple } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
@@ -12,18 +12,19 @@ import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import * as Popover from "@radix-ui/react-popover";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { QRCodeSVG } from "qrcode.react";
-import { ModeId, StorageMode } from "../../lib/schemaTypes";
+import { ModeId } from "../../lib/schemaTypes";
+import { getURLSizeCategory } from "../../lib/urlSize";
 import { SoftButton } from "../SoftButton";
 import { cn } from "../../lib/utils";
 
 interface ShareControlsProps {
   mode?: ModeId;
-  storageMode: StorageMode;
   sharedUrl: string;
   copied: boolean;
-  copyError?: boolean;
+  copiedMessage: string;
+  failedCopy: string;
   onCopyLink: () => void;
-  onCreateLink: () => void;
+  onCopyMessage: (message: string) => void;
 }
 
 interface MessageOpener {
@@ -114,34 +115,19 @@ function getMessageOpeners(mode: ModeId = "me"): MessageOpener[] {
 
 export function ShareControls({
   mode = "me",
-  storageMode,
   sharedUrl,
   copied,
-  copyError,
+  copiedMessage,
+  failedCopy,
   onCopyLink,
-  onCreateLink,
+  onCopyMessage,
 }: ShareControlsProps) {
   const [isQrOpen, setIsQrOpen] = useState(false);
   const openers = useMemo(() => getMessageOpeners(mode), [mode]);
   const [selectedOpenerId, setSelectedOpenerId] = useState<string>(openers[0]?.id || "warm");
-  const [copiedNote, setCopiedNote] = useState(false);
-  const qrPanelId = useId();
-
+  const size = getURLSizeCategory(sharedUrl);
   const activeOpener = openers.find((item) => item.id === selectedOpenerId) || openers[0];
-
-  const handleCopyNoteAndLink = async () => {
-    if (storageMode !== "url") {
-      onCreateLink();
-    }
-    const payload = `${activeOpener.text}\n${sharedUrl}`;
-    try {
-      await navigator.clipboard.writeText(payload);
-      setCopiedNote(true);
-      window.setTimeout(() => setCopiedNote(false), 2500);
-    } catch {
-      onCopyLink();
-    }
-  };
+  const message = `${activeOpener.text}\n${sharedUrl}`;
 
   return (
     <div className="min-w-0 bg-parichay-surface p-6 space-y-8 rounded-lg border border-parichay-border shadow-sm sm:p-8">
@@ -150,91 +136,80 @@ export function ShareControls({
         Share link
       </h3>
 
-      {storageMode === "url" ? (
-        <div className="space-y-6">
-          <div className="flex min-w-0 items-center gap-2 p-2 bg-parichay-control-selected rounded-sm border border-parichay-border">
-            <div className="type-caption min-w-0 flex-1 truncate pl-2 font-mono text-parichay-muted">
-              {sharedUrl}
-            </div>
-            <Tooltip.Provider delayDuration={250}>
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <button
-                    onClick={onCopyLink}
-                    aria-label={copied ? "Link copied" : "Copy share link"}
-                    className="min-h-11 min-w-11 p-2 bg-parichay-control rounded-sm shadow-sm hover:bg-parichay-control-hover transition-colors text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-                  >
-                    {copied ? <Check size={20} className="text-parichay-accent" weight="light" /> : <Copy size={20} weight="light" />}
-                  </button>
-                </Tooltip.Trigger>
-                <Tooltip.Portal>
-                  <Tooltip.Content
-                    sideOffset={8}
-                    className="type-caption rounded-sm border border-parichay-border bg-parichay-surface px-3 py-2 text-parichay-text shadow-sm"
-                  >
-                    {copied ? "Copied" : "Copy included link"}
-                    <Tooltip.Arrow className="fill-parichay-surface" />
-                  </Tooltip.Content>
-                </Tooltip.Portal>
-              </Tooltip.Root>
-            </Tooltip.Provider>
-          </div>
-          {copyError && (
-            <p className="type-caption flex items-center gap-1.5 text-parichay-danger">
-              <WarningCircle size={16} weight="fill" />
-              Copy failed. Please try copying the text manually.
+      <div className="space-y-6">
+        <div className="flex min-w-0 items-center gap-2 p-2 bg-parichay-control-selected rounded-sm border border-parichay-border">
+          <input
+            readOnly
+            aria-label="Included link"
+            value={sharedUrl}
+            onFocus={(event) => event.target.select()}
+            className="type-caption min-w-0 flex-1 pl-2 font-mono text-parichay-muted"
+          />
+          <Tooltip.Provider delayDuration={250}>
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
+                <button
+                  type="button"
+                  onClick={onCopyLink}
+                  aria-label={copied ? "Link copied" : "Copy share link"}
+                  className="min-h-11 min-w-11 p-2 bg-parichay-control rounded-sm shadow-sm hover:bg-parichay-control-hover transition-colors text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+                >
+                  {copied ? <Check size={20} className="text-parichay-accent" weight="light" /> : <Copy size={20} weight="light" />}
+                </button>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content
+                  sideOffset={8}
+                  className="type-caption rounded-sm border border-parichay-border bg-parichay-surface px-3 py-2 text-parichay-text shadow-sm"
+                >
+                  {copied ? "Copied" : "Copy included link"}
+                  <Tooltip.Arrow className="fill-parichay-surface" />
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          </Tooltip.Provider>
+        </div>
+        {size !== "safe" && (
+          <div className="type-caption flex gap-3 rounded-sm border border-parichay-danger/25 bg-parichay-danger-soft p-3 text-parichay-danger">
+            <WarningCircle size={20} className="shrink-0 text-parichay-danger" weight="light" />
+            <p>
+              {size === "excessive" ? "This link is too long for a QR code." : "This URL is long."} Saving an image or PDF may be more reliable in older apps.
             </p>
-          )}
-
-          {sharedUrl.length > 2000 && (
-            <div className="type-caption flex gap-3 rounded-sm border border-parichay-danger/25 bg-parichay-danger-soft p-3 text-parichay-danger">
-              <WarningCircle size={20} className="shrink-0 text-parichay-danger" weight="light" />
-              <p>
-                This URL is long. Saving an image or PDF may be more reliable in older apps.
-              </p>
-            </div>
-          )}
-
-          <div className="pt-2 space-y-4">
-            <Popover.Root open={isQrOpen} onOpenChange={setIsQrOpen}>
-              <Popover.Trigger asChild>
-                <SoftButton
-                  variant="secondary"
-                  className="w-full gap-2 bg-parichay-control-selected text-parichay-text border-parichay-border"
-                  aria-controls={qrPanelId}
-                >
-                  <QrCode size={20} weight="light" />
-                  {isQrOpen ? "Hide QR code" : "Show QR code"}
-                </SoftButton>
-              </Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Content
-                  id={qrPanelId}
-                  sideOffset={12}
-                  collisionPadding={16}
-                  align="center"
-                  className="z-50 flex w-[min(calc(100vw-2rem),20rem)] max-w-[calc(100vw-2rem)] flex-col items-center gap-4 rounded-sm border border-parichay-paper-border bg-parichay-paper p-5 shadow-sm sm:p-6"
-                >
-                  <QRCodeSVG value={sharedUrl} size={200} level="M" className="h-auto max-w-full" />
-                  <p className="type-caption max-w-56 text-center text-parichay-muted">
-                    Scan to open this intro on another device.
-                  </p>
-                  <Popover.Arrow className="fill-parichay-paper" />
-                </Popover.Content>
-              </Popover.Portal>
-            </Popover.Root>
           </div>
+        )}
+
+        <div className="pt-2 space-y-4">
+          <Popover.Root open={size !== "excessive" && isQrOpen} onOpenChange={setIsQrOpen}>
+            <Popover.Trigger asChild>
+              <SoftButton
+                variant="secondary"
+                className="w-full gap-2 bg-parichay-control-selected text-parichay-text border-parichay-border"
+                disabled={size === "excessive"}
+              >
+                <QrCode size={20} weight="light" />
+                {isQrOpen ? "Hide QR code" : "Show QR code"}
+              </SoftButton>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                aria-label="Intro QR code"
+                sideOffset={12}
+                collisionPadding={16}
+                align="center"
+                className="z-50 flex w-[min(calc(100vw-2rem),20rem)] max-w-[calc(100vw-2rem)] flex-col items-center gap-4 rounded-sm border border-parichay-paper-border bg-parichay-paper p-5 shadow-sm sm:p-6"
+              >
+                {size !== "excessive" && (
+                  <QRCodeSVG value={sharedUrl} size={240} level="M" marginSize={4} className="h-auto max-w-full" />
+                )}
+                <p className="type-caption max-w-56 text-center text-parichay-muted">
+                  Scan to open this intro on another device.
+                </p>
+                <Popover.Arrow className="fill-parichay-paper" />
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
         </div>
-      ) : (
-        <div className="p-6 bg-parichay-control-selected rounded-sm border border-parichay-border space-y-5">
-          <p className="type-caption text-parichay-muted">
-            Answers are only in this tab. Create a link when you are ready to include the shareable parts.
-          </p>
-          <SoftButton variant="secondary" className="w-full" onClick={onCreateLink}>
-            Create link with included answers
-          </SoftButton>
-        </div>
-      )}
+      </div>
 
       <div className="border-t border-parichay-border pt-6 space-y-4">
         <div className="space-y-1">
@@ -275,9 +250,9 @@ export function ShareControls({
         <SoftButton
           variant="secondary"
           className="w-full gap-2"
-          onClick={handleCopyNoteAndLink}
+          onClick={() => onCopyMessage(message)}
         >
-          {copiedNote ? (
+          {copiedMessage === message ? (
             <>
               <Check size={18} weight="light" className="text-parichay-accent" />
               <span>Copied message and link</span>
@@ -290,6 +265,18 @@ export function ShareControls({
           )}
         </SoftButton>
       </div>
+      {failedCopy && (
+        <label className="type-caption block space-y-2 text-parichay-danger">
+          <span role="alert">Copy failed. Select the text below and copy it manually.</span>
+          <textarea
+            readOnly
+            value={failedCopy}
+            rows={4}
+            onFocus={(event) => event.target.select()}
+            className="block w-full rounded-sm border border-parichay-border p-2 font-mono text-parichay-text"
+          />
+        </label>
+      )}
     </div>
   );
 }

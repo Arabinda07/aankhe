@@ -16,12 +16,12 @@ Geist handles navigation, controls, labels, buttons, help text, progress, metada
 
 The app loads fonts from `public/fonts`.
 
-- `Geist[wght].woff2` for UI weights.
-- `Geist-Italic[wght].woff2` for UI italic fallback where needed.
+- `Geist.woff2` for UI weights.
+- `Geist-Italic.woff2` for UI italic fallback where needed.
 - `SourceSerif4Variable-Roman.otf.woff2` for editorial regular and weighted text.
 - `SourceSerif4Variable-Italic.otf.woff2` for quiet reflective emphasis.
-- `GeistMono[wght].woff2` for technical/privacy microcopy.
-- `GeistMono-Italic[wght].woff2` for technical italic fallback where needed.
+- `GeistMono.woff2` for technical/privacy microcopy.
+- `GeistMono-Italic.woff2` for technical italic fallback where needed.
 
 Do not add another type family unless the brand system is intentionally revised.
 

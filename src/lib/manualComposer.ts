@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
+import type {
   ArtifactFormat,
   ComposedManual,
   ComposedSection,
@@ -14,7 +14,8 @@ import {
   TonePreference,
 } from "./schemaTypes";
 import { findQuestionOption, getModeConfigForDepth, getOptionManualMeaning } from "./protocolManifest";
-import { createVisibilityPolicy } from "./visibilityPolicy";
+import { answerValueIsPresent } from "./answerUiPolicy";
+import { createVisibilityPolicy, publicFormat, selectManualQuestions } from "./visibilityPolicy";
 import type { ManualViewMode } from "./visibilityPolicy";
 
 export interface ManualComposeOptions {
@@ -26,98 +27,57 @@ export function composeManual(
   state: ManualState,
   options: ManualComposeOptions = {}
 ): ComposedManual {
-  const { viewMode = "private", excludedSections = [] } = options;
+  const { viewMode = "private", excludedSections } = options;
+  if (viewMode === "included" && state.artifactFormat === "private") {
+    state = { ...state, artifactFormat: publicFormat(state) };
+  }
   const config = getModeConfigForDepth(state.mode, state.onboarding?.depth || "manual");
-  const answers = state.answers;
-  const answerNotes = state.answerNotes || {};
   const artifactFormat = state.artifactFormat || "full";
   const tone = state.tone || "default";
-  const visibilityPolicy = createVisibilityPolicy(state);
+  const selection = excludedSections ? { ...state, excludedSections } : state;
+  const visibilityPolicy = createVisibilityPolicy(selection);
+  const visibleQuestions = selectManualQuestions(selection, viewMode);
+  const composedSections: ComposedSection[] = [];
 
-  const answeredQuestions = Object.keys(answers);
-  const visibilityCounts = visibilityPolicy.getCounts();
-
-  const sectionLimit = getFormatSectionLimit(artifactFormat);
-  let globalDetailIndex = 0;
-
-  const composedSections: ComposedSection[] = config.sections
-    .filter((section) => !excludedSections.includes(section.id))
-    .slice(0, sectionLimit)
-    .map((section) => {
-      const sectionQuestions = config.questions.filter((q) => q.sectionId === section.id);
-      const sectionAnswers = sectionQuestions.filter((q) => !!answers[q.id]);
-
-      const details: ComposedSectionDetail[] = [];
-
-      sectionAnswers.forEach((q) => {
-        const val = answers[q.id];
-        if (!visibilityPolicy.canAppearInManual(q, viewMode)) return;
-
-        let formattedAnswer = formatAnswer(q, val);
-        const isPrivate = visibilityPolicy.visibilityFor(q) === "private";
-
-        if (q.manualTemplate) {
-          if (["select", "multiSelect", "yesNoMaybe", "pairedChoice"].includes(q.type)) {
-            formattedAnswer = formattedAnswer.toLowerCase();
-          }
-          details.push({
-            text: applyTone(
-              q.manualTemplate.replace("{answer}", formattedAnswer),
-              tone,
-              q,
-              globalDetailIndex,
-              false
-            ),
-            isPrivate,
-          });
-        } else {
-          details.push({
-            text: applyTone(`${q.label} ${formattedAnswer}`, tone, q, globalDetailIndex, false),
-            isPrivate,
-          });
-        }
-        globalDetailIndex += 1;
-
-        const note = answerNotes[q.id]?.trim();
-        if (note) {
-          details.push({
-            text: applyTone(`In my words: ${note}`, tone, q, globalDetailIndex, true),
-            isPrivate,
-          });
-          globalDetailIndex += 1;
-        }
-      });
-
-      return {
-        id: section.id,
-        title: section.title,
-        description: section.description,
-        details,
-      };
-    })
-    .filter((s) => s.details.length > 0);
-
-  const recognitionSummaries = buildRecognitionSummaries(state, viewMode);
-  let atAGlance =
-    recognitionSummaries[0] ||
-    "Your manual will start taking shape as you answer a few more questions.";
-  if (answeredQuestions.length > 3) {
-    atAGlance = recognitionSummaries[0] || defaultAtAGlance(state.mode, answers);
+  for (const section of config.sections) {
+    const details: ComposedSectionDetail[] = [];
+    for (const question of visibleQuestions) {
+      if (question.sectionId !== section.id) continue;
+      const isPrivate = visibilityPolicy.visibilityFor(question) === "private";
+      const value = state.answers[question.id];
+      if (answerValueIsPresent(value)) {
+        const answer = formatAnswer(question, value);
+        const template = question.manualTemplate || `${question.label} {answer}`;
+        details.push({
+          text: renderAnswer(template, answer, tone, question === visibleQuestions[0]),
+          isPrivate,
+        });
+      }
+      const note = state.answerNotes?.[question.id]?.trim();
+      if (note) {
+        const prefix = tone === "professional" ? "Additional context" :
+          tone === "direct" || tone === "shorter" ? "Note" : "In my words";
+        details.push({ text: `${prefix}: ${note}`, isPrivate });
+      }
+    }
+    if (details.length) composedSections.push({ ...section, details });
   }
 
+  const recognitionSummaries = buildRecognitionSummaries(state, visibleQuestions);
   return {
-    id: `manual-${Date.now()}`,
+    id: `manual-${state.mode}-${state.updatedAt}`,
+    updatedAt: state.updatedAt,
     mode: state.mode,
     title: titleForFormat(config.name, artifactFormat),
     subtitle: config.label,
-    audience: state.onboarding?.recipient || defaultAudience(state.mode),
+    audience: audienceFor(state),
     artifactFormat,
     tone,
     recipientNote: buildRecipientNote(artifactFormat, tone, state.mode),
-    atAGlance,
+    atAGlance: recognitionSummaries[0] || "",
     recognitionSummaries,
     sections: composedSections,
-    ...visibilityCounts,
+    ...visibilityPolicy.getCounts(),
   };
 }
 
@@ -142,7 +102,11 @@ function formatSingleAnswer(question: Question, value: string): string {
   return option ? getOptionManualMeaning(option) : value;
 }
 
-function defaultAudience(mode: ModeId): string {
+function audienceFor({ mode, onboarding }: ManualState): string {
+  const recipient = onboarding?.recipient;
+  if (mode === "talk" && recipient === "hard conversation") return "a hard conversation";
+  if (mode === "us" && recipient === "two of us") return "the two of us";
+  if (recipient) return recipient;
   if (mode === "work") return "someone I work with";
   if (mode === "talk") return "someone I need to talk to";
   if (mode === "us") return "someone close to me";
@@ -175,171 +139,68 @@ function buildRecipientNote(
   return "This is not a demand or a diagnosis. It is context: a way to understand me without making me start from zero.";
 }
 
-function getFormatSectionLimit(format: ArtifactFormat): number {
-  if (format === "summary") return 3;
-  return Number.POSITIVE_INFINITY;
-}
-
-function defaultAtAGlance(mode: ModeId, answers: ManualState["answers"]): string {
-  if (mode === "me") {
-    const name = answers["M_01"];
-    if (name) {
-      return `${name} connects best when people ask clearly, listen closely, and do not make them start from zero.`;
-    }
-
-    return "I connect best when people ask clearly, listen closely, and do not make me start from zero.";
-  }
-
-  if (mode === "work") {
-    return "I do my best work when expectations are clear, context is visible, and feedback arrives early enough to use.";
-  }
-
-  if (mode === "talk") {
-    return "I can have hard conversations more clearly when directness comes with enough room to respond carefully.";
-  }
-
-  return "We understand each other better when we make fewer assumptions and say what is underneath the reaction.";
-}
-
-function applyTone(
-  text: string,
-  tone: TonePreference,
-  question: Question,
-  detailIndex = 0,
-  isNote = false
-): string {
-  if (tone === "default") return text;
-  if (tone === "shorter") return shortenSentence(text);
-
-  if (tone === "professional") {
-    if (isNote) {
-      return text.replace(/^In my words:\s*/i, "Additional context: ");
-    }
-    if (detailIndex === 0) {
-      return `I value clarity and follow-through. ${text}`;
-    }
-    return text
-      .replace(/^Please use /i, "I work best with ")
-      .replace(/^I usually /i, "In practice, I ");
-  }
-
-  if (tone === "warmer") {
-    if (isNote) {
-      return text;
-    }
-    if (detailIndex === 0) {
-      return `${text} A little warmth helps this land well.`;
-    }
-    return text
-      .replace(/^Please /i, "It means a lot when you ")
-      .replace(/^When I am overwhelmed, I need /i, "When I am stretched thin, it really helps to have ");
-  }
-
-  if (tone === "direct") {
-    if (isNote) {
-      return text.replace(/^In my words:\s*/i, "Note: ");
-    }
-    return text
-      .replace(/^Please /i, "")
+// Change only the generated framing. Notes and answers can contain multiple sentences.
+function renderAnswer(template: string, answer: string, tone: TonePreference, first: boolean): string {
+  if (tone === "shorter") {
+    template = template.replace(". Please ask before assuming.", ".")
+      .replace("My main goal for this conversation is", "My goal is")
+      .replace("When something matters, I process best when I can", "I process best when I can");
+  } else if (tone === "direct") {
+    template = template.replace(/^Please (\w)/, (_, letter: string) => letter.toUpperCase())
       .replace("I usually need", "I need")
-      .replace("I tend to ", "I ")
-      .replace(/^It helps when /i, "");
+      .replace("I tend to ", "I ");
+  } else if (tone === "softer") {
+    template = template.replace(/^Please /, "It would help if you could ")
+      .replace("we should ", "we could ")
+      .replace(/^My request is /, "I would appreciate ");
+    if (first && !template.startsWith("It would help")) template = `I hope this helps. ${template}`;
+  } else if (tone === "professional" && first) {
+    template = `I value clarity and follow-through. ${template}`;
+  } else if (tone === "warmer") {
+    template = template.replace(/^Please /, "It means a lot when you ");
+    if (first) template = `Thank you for taking the time to read this. ${template}`;
   }
 
-  if (tone === "softer") {
-    if (isNote) {
-      return text;
-    }
-    if (question.defaultVisibility !== "share") {
-      return detailIndex % 2 === 0
-        ? `It may help to know that ${lowercaseFirst(text)}`
-        : `For gentler context, ${lowercaseFirst(text)}`;
-    }
-    return detailIndex % 2 === 0
-      ? `It helps when ${lowercaseFirst(text)}`
-      : `Things tend to go more smoothly when ${lowercaseFirst(text)}`;
-  }
-
-  return text;
+  if (/[.!?…]["'”’)]?\s*$/u.test(answer)) template = template.replace("{answer}.", "{answer}");
+  return template.replace("{answer}", () => answer);
 }
 
-function lowercaseFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-function shortenSentence(text: string): string {
-  const sentence = text.split(".")[0]?.trim();
-  return sentence ? `${sentence}.` : text;
-}
-
-function buildRecognitionSummaries(state: ManualState, viewMode: ManualViewMode): string[] {
-  const config = getModeConfigForDepth(state.mode, state.onboarding?.depth || "manual");
-  const visibilityPolicy = createVisibilityPolicy(state);
-  const visibleQuestions = config.questions.filter(
-    (question) => state.answers[question.id] && visibilityPolicy.canAppearInManual(question, viewMode)
-  );
-  const visibleAnswers = visibleQuestions.map((question) =>
-    formatAnswer(question, state.answers[question.id]).toLowerCase()
-  );
-  const joined = visibleAnswers.join(" ");
+function buildRecognitionSummaries(
+  state: ManualState,
+  visibleQuestions: Question[]
+): string[] {
+  if (!visibleQuestions.length || state.artifactFormat === "summary") return [];
+  // Different questions reuse choices like "space" and "pause" with unrelated meanings.
+  const selected = (id: string, choice: string) => {
+    if (!visibleQuestions.some(q => q.id === id && q.options)) return false;
+    const answer = state.answers[id];
+    return Array.isArray(answer) ? answer.includes(choice) : answer === choice;
+  };
   const summaries: string[] = [];
 
   if (state.onboarding?.misunderstanding) {
-    summaries.push(`So far, your manual is about ${state.onboarding.misunderstanding}, not a generic profile.`);
+    summaries.push(`This intro is about ${state.onboarding.misunderstanding}.`);
   }
 
-  if (
-    joined.includes("direct") &&
-    (joined.includes("time to think") ||
-      joined.includes("room to pause") ||
-      joined.includes("process") ||
-      joined.includes("write first") ||
-      joined.includes("pre-read"))
-  ) {
-    summaries.push(
-      "You value direct communication, but you may need time before you can respond well. The manual should say both, so people do not mistake your pause for avoidance."
-    );
-  } else if (joined.includes("space") || joined.includes("quiet")) {
-    summaries.push(
-      "You do better when people leave room for your pace instead of filling the silence with guesses."
-    );
-  } else if (joined.includes("context") || joined.includes("clear") || joined.includes("pre-read")) {
-    summaries.push(
-      "Your answers point toward a need for clear context before people expect a useful response."
-    );
-  }
-
-  if (
-    state.mode === "work" &&
-    (joined.includes("own the path") || joined.includes("long quiet blocks") || joined.includes("prioritize"))
-  ) {
-    summaries.push(
-      "At work, you do your sharpest thinking when goals and priorities are named upfront and focus blocks stay protected."
-    );
+  if (selected("U_M_02", "direct_honesty") && selected("U_M_02", "time_to_respond")) {
+    summaries.push("We both appreciate direct communication and time to respond.");
   } else if (
-    state.mode === "talk" &&
-    (joined.includes("request") || joined.includes("goal") || joined.includes("walk"))
+    (selected("W_M_02", "direct_private") && selected("W_M_01", "pre_read")) ||
+    (selected("M_D_03", "Tell me plainly") &&
+      (selected("M_M_10", "write_first") || selected("M_M_10", "pause") || selected("M_D_10", "time_to_reply")))
   ) {
-    summaries.push(
-      "This note frames the conversation around a specific, workable request rather than blame or replay."
-    );
-  } else if (
-    state.mode === "us" &&
-    (joined.includes("return") || joined.includes("assuming") || joined.includes("honesty"))
-  ) {
-    summaries.push(
-      "Between the two of you, steadiness comes from naming what is underneath a reaction and knowing a pause always includes a return."
-    );
+    summaries.push("I appreciate direct communication and may need time to think before responding.");
+  } else if (selected("M_D_10", "time_to_reply") || selected("M_M_10", "pause")) {
+    summaries.push("It helps when people give me room to respond at my own pace.");
+  } else if (selected("W_M_02", "context_first") || selected("W_M_01", "pre_read") || selected("W_M_03", "clear_brief")) {
+    summaries.push("Clear context helps me respond.");
   }
 
-  const firstSection = config.sections.find((sec) =>
-    visibleQuestions.some((q) => q.sectionId === sec.id)
-  ) || config.sections[0];
-  if (firstSection && visibleAnswers.length > 0) {
-    summaries.push(
-      `In ${firstSection.title.toLowerCase()}, your answers are beginning to name what helps people understand you with less guessing.`
-    );
+  if (selected("W_M_07", "long_blocks") && (selected("W_M_03", "autonomy") || selected("W_M_06", "prioritize"))) {
+    summaries.push("At work, I value clear priorities and time to focus.");
+  } else if (selected("U_M_01", "space_then_return")) {
+    summaries.push("We can take a pause and agree on when to come back to the conversation.");
   }
 
-  return [...new Set(summaries)];
+  return summaries;
 }

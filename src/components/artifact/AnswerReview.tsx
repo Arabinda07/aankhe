@@ -3,14 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Eye } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlash } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { LockKey } from "@phosphor-icons/react/dist/csr/LockKey";
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import * as RadioGroup from "@radix-ui/react-radio-group";
-import { answerValueIsPresent } from "../../lib/answerUiPolicy";
-import type { ManualWorkspace } from "../../hooks/useManualState";
+import type { ManualWorkspace } from "../../lib/manualWorkspace";
 import type { Question, Visibility } from "../../lib/schemaTypes";
 import { findQuestionOption, getOptionLabel } from "../../lib/protocolManifest";
 import { cn } from "../../lib/utils";
@@ -27,13 +26,13 @@ const VISIBILITY_GROUPS: Array<{
 }> = [
   {
     id: "share",
-    title: "Included",
-    description: "These answers can leave the page in share links and exports.",
+    title: "Marked Share",
+    description: "Only answers in the selected sections and format appear in shared links.",
   },
   {
     id: "private",
     title: "Private",
-    description: "These answers stay local unless you change them.",
+    description: "Only a local Private copy can include these answers.",
   },
   {
     id: "hide",
@@ -43,14 +42,23 @@ const VISIBILITY_GROUPS: Array<{
 ];
 
 export function AnswerReview({ workspace }: AnswerReviewProps) {
-  const answeredQuestions = workspace.config.questions.filter((question) =>
-    answerValueIsPresent(workspace.getAnswer(question.id))
+  // Pin each editor until Done so a visibility change cannot unmount a focused input.
+  const [editing, setEditing] = useState<Record<string, Visibility>>({});
+  const restoreFocus = useRef<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (!restoreFocus.current) return;
+    (document.getElementById(restoreFocus.current) ?? heading.current)?.focus();
+    restoreFocus.current = null;
+  }, [editing]);
+  const answeredQuestions = workspace.config.questions.filter(({ id }) =>
+    editing[id] || workspace.hasResponse(id)
   );
 
   return (
     <section className="space-y-6 rounded-lg border border-parichay-border bg-parichay-surface p-5 md:p-6">
       <div className="space-y-2">
-        <h3 className="type-panel-title text-parichay-heading">Review answers before sharing</h3>
+        <h3 ref={heading} tabIndex={-1} className="type-panel-title text-parichay-heading">Review answers before sharing</h3>
         <p className="type-caption max-w-2xl text-parichay-muted">
           Check what is included, what stays private, and what is omitted before you send anything.
         </p>
@@ -63,7 +71,9 @@ export function AnswerReview({ workspace }: AnswerReviewProps) {
       ) : (
         <div className="space-y-6">
           {VISIBILITY_GROUPS.map((group) => {
-            const groupQuestions = answeredQuestions.filter((question) => workspace.getVisibility(question) === group.id);
+            const groupQuestions = answeredQuestions.filter((question) =>
+              (editing[question.id] ?? workspace.getVisibility(question)) === group.id
+            );
             return (
               <div key={group.id} className="space-y-3 border-t border-parichay-border pt-5 first:border-t-0 first:pt-0">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -84,6 +94,17 @@ export function AnswerReview({ workspace }: AnswerReviewProps) {
                         <ReviewAnswer
                           question={question}
                           workspace={workspace}
+                          isEditing={Boolean(editing[question.id])}
+                          onToggleEdit={() => {
+                            const next = { ...editing };
+                            if (next[question.id]) {
+                              delete next[question.id];
+                              restoreFocus.current = `edit-${question.id}`;
+                            } else {
+                              next[question.id] = group.id;
+                            }
+                            setEditing(next);
+                          }}
                         />
                       </div>
                     ))}
@@ -101,11 +122,14 @@ export function AnswerReview({ workspace }: AnswerReviewProps) {
 function ReviewAnswer({
   question,
   workspace,
+  isEditing,
+  onToggleEdit,
 }: {
   question: Question;
   workspace: ManualWorkspace;
+  isEditing: boolean;
+  onToggleEdit: () => void;
 }) {
-  const [isEditing, setIsEditing] = useState(false);
   const value = workspace.getAnswer(question.id);
   const note = workspace.getAnswerNote(question.id);
   const visibility = workspace.getVisibility(question);
@@ -113,7 +137,7 @@ function ReviewAnswer({
   const helperId = question.helperText ? `review-${question.id}-helper` : undefined;
 
   return (
-    <article className="space-y-4 rounded-sm border border-parichay-paper-border bg-parichay-paper p-4">
+    <article className="space-y-4 rounded-sm border border-parichay-paper-border bg-parichay-paper p-4 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h5 id={labelId} className="type-body font-semibold text-parichay-heading">
@@ -127,7 +151,8 @@ function ReviewAnswer({
         </div>
         <button
           type="button"
-          onClick={() => setIsEditing((current) => !current)}
+          id={`edit-${question.id}`}
+          onClick={onToggleEdit}
           className="type-ui-label flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border bg-parichay-control px-3 py-1.5 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
           aria-expanded={isEditing}
         >
@@ -161,7 +186,7 @@ function ReviewAnswer({
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="type-body text-parichay-text">{formatAnswer(value, question)}</p>
+          {value !== undefined && <p className="type-body text-parichay-text">{formatAnswer(value, question)}</p>}
           {note && <p className="type-caption text-parichay-muted">In my words: {note}</p>}
           <VisibilityBadge visibility={visibility} />
         </div>
@@ -215,7 +240,7 @@ function ReviewVisibility({
 
 function VisibilityBadge({ visibility }: { visibility: Visibility }) {
   const details = {
-    share: { label: "Included", icon: <Eye size={16} weight="light" /> },
+    share: { label: "Share", icon: <Eye size={16} weight="light" /> },
     private: { label: "Private", icon: <LockKey size={16} weight="light" /> },
     hide: { label: "Omitted", icon: <EyeSlash size={16} weight="light" /> },
   }[visibility];
@@ -231,10 +256,6 @@ function VisibilityBadge({ visibility }: { visibility: Visibility }) {
 function formatAnswer(value: unknown, question?: Question): string {
   if (Array.isArray(value)) {
     return value.map((item) => formatAnswer(item, question)).join(", ");
-  }
-
-  if (value === undefined || value === null || value === "") {
-    return "No answer yet.";
   }
 
   const stringValue = String(value);

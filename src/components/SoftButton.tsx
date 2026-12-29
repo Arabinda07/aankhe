@@ -43,6 +43,7 @@ export function SoftButton({
 
   return (
     <button
+      type="button"
       className={cn(
         'group inline-flex items-center justify-center gap-3 rounded-md font-semibold leading-none transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2',
         variants[variant],
@@ -51,7 +52,7 @@ export function SoftButton({
       )}
       {...props}
     >
-      <span>{children}</span>
+      {children}
       {icon && (
         <span className={cn(
           "flex items-center justify-center rounded transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-0.5",

@@ -4,7 +4,6 @@ import {
   answerValueIsPresent,
   getAnswerComponentForQuestion,
   getSensitiveSkipAction,
-  shouldUseDropdownForQuestion,
 } from "./answerUiPolicy.ts";
 import type { Question } from "./schemaTypes.ts";
 
@@ -26,31 +25,7 @@ test("short reflective single-select questions use radio cards instead of dropdo
     options: ["Write first", "Talk live", "Pause", "Ask a clearer question"],
   });
 
-  assert.equal(shouldUseDropdownForQuestion(question), false);
   assert.equal(getAnswerComponentForQuestion(question), "radioCards");
-});
-
-test("long neutral single-select questions may use native dropdowns", () => {
-  const question = makeQuestion({
-    type: "select",
-    answerIntent: "administrative",
-    options: [
-      "One",
-      "Two",
-      "Three",
-      "Four",
-      "Five",
-      "Six",
-      "Seven",
-      "Eight",
-      "Nine",
-      "Ten",
-      "Eleven",
-    ],
-  });
-
-  assert.equal(shouldUseDropdownForQuestion(question), true);
-  assert.equal(getAnswerComponentForQuestion(question), "nativeSelect");
 });
 
 test("sensitive questions stay inline even when they have many options", () => {
@@ -60,18 +35,15 @@ test("sensitive questions stay inline even when they have many options", () => {
     options: ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"],
   });
 
-  assert.equal(shouldUseDropdownForQuestion(question), false);
   assert.equal(getAnswerComponentForQuestion(question), "radioCards");
 });
 
 test("answer types map to the recommended component vocabulary", () => {
   assert.equal(getAnswerComponentForQuestion(makeQuestion({ type: "multiSelect" })), "multiSelectCards");
-  assert.equal(getAnswerComponentForQuestion(makeQuestion({ type: "pairedChoice" })), "pairedChoice");
+  assert.equal(getAnswerComponentForQuestion(makeQuestion({ type: "pairedChoice" })), "radioCards");
   assert.equal(getAnswerComponentForQuestion(makeQuestion({ type: "scale" })), "labeledScale");
-  assert.equal(getAnswerComponentForQuestion(makeQuestion({ type: "rank" })), "rankedChoice");
   assert.equal(getAnswerComponentForQuestion(makeQuestion({ type: "text" })), "shortText");
   assert.equal(getAnswerComponentForQuestion(makeQuestion({ type: "textarea" })), "textarea");
-  assert.equal(getAnswerComponentForQuestion(makeQuestion({ type: "yesNoMaybe" })), "segmentedTriState");
 });
 
 test("sensitive skip actions preserve privacy semantics without storing answer text", () => {

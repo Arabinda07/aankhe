@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "public"
 ILLUSTRATIONS = PUBLIC / "illustrations"
+SOURCE = ROOT / "docs" / "brand" / "source"
 ICONS = PUBLIC / "icons"
 GENERATED_PREVIEW_DIR = Path(
     r"C:\Users\Arabinda\.codex\generated_images\019e3009-c2b0-78f1-a699-d67edeb1e381"
@@ -82,7 +83,8 @@ def ensure_dirs() -> None:
     for path in [
         ILLUSTRATIONS / "light",
         ILLUSTRATIONS / "dark",
-        ILLUSTRATIONS / "source",
+        SOURCE / "light",
+        SOURCE / "dark",
         ICONS,
     ]:
         path.mkdir(parents=True, exist_ok=True)
@@ -271,11 +273,12 @@ def illustration_svg(name: str, kind: str, c: dict[str, str], theme: str, seed: 
 
 def write_illustrations() -> None:
     for name, kind, seed in ASSETS:
-        (ILLUSTRATIONS / "light" / f"{name}.svg").write_text(
+        destination = ILLUSTRATIONS if name in {"blank-artifact", "install-prompt", "privacy-page", "how-it-works"} else SOURCE
+        (destination / "light" / f"{name}.svg").write_text(
             illustration_svg(name, kind, LIGHT, "light", seed),
             encoding="utf-8",
         )
-        (ILLUSTRATIONS / "dark" / f"{name}.svg").write_text(
+        (destination / "dark" / f"{name}.svg").write_text(
             illustration_svg(name, kind, DARK, "dark", seed),
             encoding="utf-8",
         )
@@ -290,17 +293,17 @@ Icon rule: Phosphor only for UI. Generated assets support empty states, social i
 Density rule: one expressive focal object, two to five supporting objects, generous transparent or negative space.
 Variant rule: light and dark illustrations are designed separately. Dark mode is not an inverted light image.
 """
-    (ILLUSTRATIONS / "source" / "asset-art-direction.md").write_text(source_note, encoding="utf-8")
+    (SOURCE / "asset-art-direction.md").write_text(source_note, encoding="utf-8")
 
     if GENERATED_PREVIEW_DIR.exists():
         latest = sorted(GENERATED_PREVIEW_DIR.glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True)
         if latest:
-            oversized_preview = ILLUSTRATIONS / "source" / "imagegen-direction-preview.png"
+            oversized_preview = SOURCE / "imagegen-direction-preview.png"
             if oversized_preview.exists():
                 oversized_preview.unlink()
             preview = Image.open(latest[0]).convert("RGB")
             preview.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
-            preview.save(ILLUSTRATIONS / "source" / "imagegen-direction-preview.webp", quality=82, method=6)
+            preview.save(SOURCE / "imagegen-direction-preview.webp", quality=82, method=6)
 
 
 def rounded_rect(draw: ImageDraw.ImageDraw, xy: tuple[int, int, int, int], radius: int, fill: str, outline: str | None = None, width: int = 1) -> None:
@@ -366,8 +369,8 @@ def create_master_icon(path: Path, size: int = 1024, dark: bool = False) -> Imag
 
 
 def make_icon_set() -> None:
-    light = create_master_icon(PUBLIC / "app-icon-master.png", 1024, dark=False)
-    dark = create_master_icon(PUBLIC / "app-icon-dark-master.png", 1024, dark=True)
+    light = create_master_icon(SOURCE / "app-icon-master.png", 1024, dark=False)
+    dark = create_master_icon(SOURCE / "app-icon-dark-master.png", 1024, dark=True)
     light.resize((512, 512), Image.Resampling.LANCZOS).save(PUBLIC / "app-icon.png")
     dark.resize((512, 512), Image.Resampling.LANCZOS).save(PUBLIC / "app-icon-dark.png")
 
@@ -441,7 +444,7 @@ def draw_social(path: Path, size: tuple[int, int], square: bool = False) -> None
     d.line((w - margin - 310, h - margin - 110, w - margin - 75, h - margin - 80), fill=LIGHT["rose"], width=18)
     d.line((w - margin - 310, h - margin - 150, w - margin - 130, h - margin - 205), fill=LIGHT["sandal"], width=14)
 
-    logo = Image.open(PUBLIC / "app-icon-master.png").resize((96, 96), Image.Resampling.LANCZOS)
+    logo = Image.open(SOURCE / "app-icon-master.png").resize((96, 96), Image.Resampling.LANCZOS)
     img.alpha_composite(logo, (margin + 48, margin + 48))
     title_font = font(72 if not square else 84, serif=True, bold=True)
     body_font = font(34 if not square else 42, serif=False, bold=True)
@@ -458,7 +461,7 @@ def write_social_assets() -> None:
     draw_social(PUBLIC / "og-image.png", (1200, 630))
     draw_social(PUBLIC / "twitter-image.png", (1200, 675))
     draw_social(PUBLIC / "og-square.png", (1200, 1200), square=True)
-    shutil.copy2(PUBLIC / "og-image.png", PUBLIC / "og-master.png")
+    shutil.copy2(PUBLIC / "og-image.png", SOURCE / "og-master.png")
 
     og_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
   <title id="title">Parichay private intro studio</title>

@@ -31,7 +31,7 @@ export function getStoredThemePreference(): ThemePreference {
 export function resolveThemePreference(preference: ThemePreference): ResolvedTheme {
   if (preference !== "system") return preference;
 
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 export function applyResolvedTheme(
@@ -43,6 +43,8 @@ export function applyResolvedTheme(
   root.classList.toggle("dark", resolved === "dark");
   root.dataset.themePreference = preference;
   root.dataset.themeResolved = resolved;
+  const color = root.ownerDocument.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (color) color.content = getComputedStyle(root).getPropertyValue("--parichay-page").trim();
 
   return resolved;
 }

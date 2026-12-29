@@ -6,7 +6,6 @@
 import React from 'react';
 import { ShieldWarning } from '@phosphor-icons/react/dist/csr/ShieldWarning';
 import { SoftButton } from './SoftButton';
-import { BrandIllustration } from './BrandIllustration';
 
 interface Props {
   children: React.ReactNode;
@@ -33,8 +32,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   private handleReset = () => {
-    window.location.hash = '';
-    window.location.reload();
+    window.location.replace('/');
   };
 
   public render() {
@@ -43,7 +41,6 @@ export class ErrorBoundary extends React.Component<Props, State> {
         <div className="min-h-screen flex items-center justify-center bg-parichay-bg p-6">
           <div className="paper-card max-w-md w-full p-8 space-y-6 text-center">
             <div className="space-y-2">
-              <BrandIllustration name="corrupt-url" className="mx-auto h-36 w-auto" />
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-parichay-danger-soft text-parichay-danger">
                 <ShieldWarning size={32} weight="light" />
               </div>
