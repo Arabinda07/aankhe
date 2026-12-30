@@ -90,7 +90,7 @@ test("StrictMode handles valid, invalid and valid manual routes in one document"
     history.pushState({ idx: 1 }, "", "/manual/unknown");
     dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
   });
-  await page.getByRole("heading", { name: "Your Story, Always Ready." }).waitFor();
+  await page.locator("#onboarding").waitFor();
   await page.goBack();
   await page.locator("[data-manual-builder]").waitFor();
   assert.equal(await page.evaluate(() => window.sameDocument), true);

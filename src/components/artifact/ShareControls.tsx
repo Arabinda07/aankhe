@@ -12,7 +12,6 @@ import { QRCodeSVG } from "qrcode.react";
 import { ModeId } from "../../lib/schemaTypes";
 import { getURLSizeCategory } from "../../lib/urlSize";
 import { SoftButton } from "../SoftButton";
-import { cn } from "../../lib/utils";
 
 interface ShareControlsProps {
   mode?: ModeId;
@@ -128,7 +127,7 @@ export function ShareControls({
   return (
     <>
       {size !== "safe" && (
-        <div className="type-caption flex gap-3 rounded-sm border border-parichay-danger/25 bg-parichay-danger-soft p-3 text-parichay-danger">
+        <div className="type-caption flex gap-3 text-parichay-danger">
           <WarningCircle size={20} className="shrink-0 text-parichay-danger" aria-hidden="true" />
           <p>
             {size === "excessive" ? "This link is too long for a QR code." : "Some apps may cut off this link."} You can save an image or PDF instead.
@@ -151,14 +150,10 @@ export function ShareControls({
                 type="button"
                 onClick={() => setSelectedOpenerId(opener.id)}
                 aria-pressed={active}
-                className={cn(
-                  "type-caption min-h-11 rounded-sm border px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-                  active
-                    ? "border-parichay-accent bg-parichay-accent-soft text-parichay-accent-text"
-                    : "border-parichay-border bg-parichay-control text-parichay-text hover:bg-parichay-control-hover"
-                )}
+                className="type-caption inline-flex min-h-11 items-center gap-1 text-parichay-text hover:text-parichay-accent aria-pressed:text-parichay-accent"
               >
                 {opener.label}
+                <Check size={16} className={active ? "" : "invisible"} aria-hidden="true" />
               </button>
             );
           })}

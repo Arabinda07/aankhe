@@ -11,7 +11,7 @@ import { useQuestionController } from '../hooks/useQuestionController';
 import { QuestionStep } from './QuestionStep';
 import { ManualPreview } from './ManualPreview';
 import { DraftBackupControls } from './DraftBackupControls';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { BookOpenText } from '@phosphor-icons/react/dist/csr/BookOpenText';
 import { PencilSimpleLine } from '@phosphor-icons/react/dist/csr/PencilSimpleLine';
 import { ArrowLineRight } from '@phosphor-icons/react/dist/csr/ArrowLineRight';
@@ -118,78 +118,15 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
   }
 
   const shared = view === "shared" ? manual.composeManual({ viewMode: "included" }) : null;
-  const viewMotion = prefersReducedMotion
-    ? {
-        initial: { opacity: 1 },
-        animate: { opacity: 1 },
-        exit: { opacity: 1 },
-        transition: { duration: 0 },
-      }
-    : {
-        initial: { opacity: 0, y: 8 },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: -8 },
-        transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] as const },
-      };
   return (
     <div
-      className="w-full font-sans transition-colors bg-parichay-bg text-parichay-text relative"
+      className="w-full font-sans text-parichay-text"
       data-manual-builder={view}
       {...swipeBackHandlers}
     >
-      {view === "build" && (
-        <div className="reader-gutter pt-4 sm:pt-6">
-          <div className="reading-column">
-            <nav aria-label="Intro builder" className="type-ui-label grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-parichay-muted">
-              <button aria-label="Exit intro" className="min-h-11 min-w-11 text-left hover:text-parichay-accent" onClick={onBack}>Exit</button>
-              <button
-                aria-expanded={sectionsOpen}
-                aria-controls="sections"
-                onClick={() => setSectionsOpen(!sectionsOpen)}
-                className="flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-x-2 py-1 hover:text-parichay-accent"
-              >
-                <span className="sr-only">Sections, </span>
-                <span>{controller.section?.title}</span>
-                <span className="type-meta inline-flex items-center gap-1">
-                  <span>{controller.currentStepIndex + 1} / {controller.totalSteps}</span>
-                  <CaretDown size={14} aria-hidden="true" className={sectionsOpen ? "rotate-180" : ""} />
-                </span>
-              </button>
-              <button disabled={!hasManualContent} onClick={() => { setSectionsOpen(false); setView("artifact"); }}
-                className="min-h-11 whitespace-nowrap enabled:text-parichay-accent">
-                Preview<span className="hidden sm:inline"> intro</span>
-              </button>
-            </nav>
-            <nav id="sections" aria-label="Jump to section" hidden={!sectionsOpen} className="type-ui-label py-2">
-              {controller.sectionsWithProgress.map(sec => (
-                <button
-                  key={sec.id}
-                  onClick={() => {
-                    setSectionsOpen(false);
-                    controller.jumpToSection(sec.id);
-                    if (sec.firstStepIndex === controller.currentStepIndex) document.querySelector<HTMLElement>(".type-question-builder")?.focus();
-                  }}
-                  aria-current={sec.isCurrent ? "step" : undefined}
-                  className="flex min-h-11 w-full items-center justify-between gap-3 text-left hover:text-parichay-accent aria-current:text-parichay-accent"
-                >
-                  {sec.title}
-                  <span className="type-meta">{sec.answeredCount}/{sec.totalCount}</span>
-                </button>
-              ))}
-              {controller.nextUnansweredIndex >= 0 && (
-                <button className="inline-flex min-h-11 items-center gap-2 text-parichay-accent"
-                  onClick={() => { setSectionsOpen(false); controller.jumpToNextUnanswered(); }}>
-                  <ArrowLineRight size={16} aria-hidden="true" /> Next unanswered
-                </button>
-              )}
-            </nav>
-          </div>
-        </div>
-      )}
-      <div className={view === "shared" ? "reader-gutter pb-12 pt-8 sm:pt-12" : view === "build" ? "reader-gutter mx-auto max-w-[41rem] pt-5 pb-[calc(var(--safe-area-bottom)+1rem)]" : "max-w-7xl mx-auto reader-gutter pt-3"}>
-        {imported && view === "build" && <p role="status" className="type-caption mb-6">Draft restored in Memory Mode.</p>}
+      <div className="reader-gutter pb-[calc(var(--safe-area-bottom)+1rem)]">
         {syncError && (
-          <div role="alert" className="type-caption mb-6 text-parichay-danger">
+          <div role="alert" className="reading-column type-caption my-6 text-parichay-danger">
             <p>The link could not be updated. This tab is in Memory Mode. Download a backup to keep your draft.</p>
             {window.location.hash.startsWith("#s=") && (
               <>
@@ -200,7 +137,7 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
           </div>
         )}
         {view === "build" && manual.storageMode === "url" && (
-          <p role="status" className="type-caption mb-6 text-parichay-sandal">
+          <p role="status" className="reading-column type-caption my-6 text-parichay-sandal">
             URL Mode updates the address bar with included content only. Reloading restores only that version. Download a backup below to keep the entire draft.
           </p>
         )}
@@ -211,55 +148,90 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
             <SoftButton size="sm" variant="secondary" onClick={clearHashError}>Dismiss</SoftButton>
           </div>
         )}
-        <AnimatePresence mode="wait">
-          {shared && !shared.sections.length ? (
-            <div key="empty" data-shared-intro className="reading-column space-y-4">
-              <h1 className="type-serif-title-page">This link has no answers</h1>
-              <p className="type-body">Ask the sender to check what they included and send you a new link.</p>
-              <SoftButton onClick={onBack}>Create your own</SoftButton>
+        {shared && !shared.sections.length ? (
+          <div key="empty" data-shared-intro className="reading-column space-y-4">
+            <h1 className="type-serif-title-page">This link has no answers</h1>
+            <p className="type-body">Ask the sender to check what they included and send you a new link.</p>
+            <SoftButton onClick={onBack}>Create your own</SoftButton>
+          </div>
+        ) : shared ? (
+          <div className="letter-width pt-8 sm:pt-12">
+            <div data-shared-intro>
+              <ManualPreview manual={shared} titleLevel={1} />
             </div>
-          ) : shared ? (
-            <motion.div
-              key="shared"
-              {...viewMotion}
-              className="reading-column"
-            >
-              <div data-shared-intro>
-                <ManualPreview manual={shared} titleLevel={1} />
-              </div>
-              <div className="mt-8 space-y-2">
-                <p className="type-caption text-parichay-muted">
-                  You’re reading the answers the sender chose to share.
-                </p>
-                <nav aria-label="Shared intro actions" className="flex flex-wrap items-center gap-x-5">
-                  <button
-                    type="button"
-                    className="type-ui-label inline-flex min-h-11 items-center gap-2 text-parichay-muted hover:text-parichay-accent"
-                    onClick={() => { clearAddress(); setView("build"); }}
+            <div className="letter-actions mt-8 space-y-2">
+              <p className="type-caption text-parichay-muted">
+                You’re reading the answers the sender chose to share.
+              </p>
+              <nav aria-label="Shared intro actions" className="flex flex-wrap items-center gap-x-5">
+                <button
+                  type="button"
+                  className="type-ui-label inline-flex min-h-11 items-center gap-2 text-parichay-muted hover:text-parichay-accent"
+                  onClick={() => { clearAddress(); setView("build"); }}
+                >
+                  <PencilSimpleLine size={18} aria-hidden="true" />Edit a copy
+                </button>
+                <button
+                  type="button"
+                  className="type-ui-label inline-flex min-h-11 items-center gap-2 text-parichay-muted hover:text-parichay-accent"
+                  onClick={() => { clearAddress(); setView("artifact"); }}
+                >
+                  <BookOpenText size={18} aria-hidden="true" />Review &amp; export
+                </button>
+                <button type="button" className="type-ui-label min-h-11 text-parichay-accent" onClick={onBack}>
+                  Create your own
+                </button>
+              </nav>
+            </div>
+          </div>
+        ) : view === "build" ? (
+          <div className="builder-body">
+            <aside>
+              <nav aria-label="Intro builder" className="type-ui-label flex flex-wrap items-center gap-x-6 text-parichay-muted">
+                <button aria-label="Exit intro" className="min-h-11 min-w-11 text-left hover:text-parichay-accent" onClick={onBack}>Exit</button>
+                <button disabled={!hasManualContent} onClick={() => { setSectionsOpen(false); setView("artifact"); }}
+                  className="min-h-11 enabled:text-parichay-accent disabled:cursor-not-allowed">
+                  Preview<span className="hidden sm:inline"> intro</span>
+                </button>
+              </nav>
+              <button
+                aria-expanded={sectionsOpen}
+                aria-controls="sections"
+                onClick={() => setSectionsOpen(!sectionsOpen)}
+                className="type-ui-label flex min-h-11 max-w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left hover:text-parichay-accent"
+              >
+                <span className="sr-only">Sections, </span>
+                <span className="type-meta text-parichay-accent">{controller.currentStepIndex + 1} / {controller.totalSteps}</span>
+                <span>{controller.section?.title} <CaretDown size={14} aria-hidden="true" className={sectionsOpen ? "inline rotate-180" : "inline"} /></span>
+              </button>
+              <nav id="sections" aria-label="Jump to section" hidden={!sectionsOpen} className="type-ui-label py-2">
+                {controller.sectionsWithProgress.map(sec => (
+                  <button key={sec.id} onClick={() => {
+                    setSectionsOpen(false);
+                    controller.jumpToSection(sec.id);
+                    if (sec.isCurrent) document.querySelector<HTMLElement>(".type-question-builder")?.focus();
+                  }}
+                    aria-current={sec.isCurrent ? "step" : undefined}
+                    className="flex min-h-11 max-w-full items-center gap-3 text-left hover:text-parichay-accent aria-current:font-semibold aria-current:text-parichay-accent"
                   >
-                    <PencilSimpleLine size={18} aria-hidden="true" />Edit a copy
+                    {sec.title}
+                    <span className="type-meta shrink-0">{sec.answeredCount}/{sec.totalCount}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="type-ui-label inline-flex min-h-11 items-center gap-2 text-parichay-muted hover:text-parichay-accent"
-                    onClick={() => { clearAddress(); setView("artifact"); }}
-                  >
-                    <BookOpenText size={18} aria-hidden="true" />Review &amp; export
+                ))}
+                {controller.nextUnansweredIndex >= 0 && (
+                  <button className="inline-flex min-h-11 items-center gap-2 text-parichay-accent"
+                    onClick={() => { setSectionsOpen(false); controller.jumpToNextUnanswered(); }}>
+                    <ArrowLineRight size={16} aria-hidden="true" /> Next unanswered
                   </button>
-                  <button type="button" className="type-ui-label min-h-11 text-parichay-accent" onClick={onBack}>
-                    Create your own
-                  </button>
-                </nav>
-              </div>
-            </motion.div>
-          ) : view === "build" ? (
-            <motion.div
-              key="build"
-              {...viewMotion}
-              className="reading-column"
-            >
+                )}
+              </nav>
+              <motion.div aria-hidden="true" className="postbox" viewport={{ amount: 0.8, once: true }}
+                onViewportEnter={entry => entry?.target.classList.add("in-view")} />
+            </aside>
+            <div className="builder-width">
+              {imported && <p role="status" className="type-caption mb-6">Draft restored in Memory Mode.</p>}
               <QuestionStep key={controller.currentQuestion.id} {...controller.getStepProps()} />
-              <details className="mt-6">
+              <details className="mt-3">
                 <summary className="type-ui-label min-h-11 cursor-pointer py-3 text-parichay-muted">Draft backup</summary>
                 <DraftBackupControls
                   compact
@@ -268,39 +240,26 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
                   onImportJson={manual.importDraftJson!}
                 />
               </details>
-              <motion.div
-                aria-hidden="true"
-                className="postbox"
-                viewport={{ amount: 0.8 }}
-                onViewportEnter={entry => entry?.target.classList.add("in-view")}
-                onViewportLeave={entry => entry?.target.classList.remove("in-view")}
+            </div>
+          </div>
+        ) : (
+          <ErrorBoundary fallback={
+            <div role="alert" className="reading-column space-y-4 py-6">
+              <h1 className="type-serif-title-page">Preview couldn’t open</h1>
+              <p className="type-body">Your answers are still here. Download a draft backup before reloading this tab.</p>
+              <SoftButton onClick={() => setView("build")}>Back to answers</SoftButton>
+            </div>
+          }>
+            <Suspense fallback={<p role="status" className="route-loading reading-column type-caption py-6 text-parichay-muted">Preparing your preview…</p>}>
+              <ArtifactStudio
+                manual={manual}
+                onBackToAnswers={() => setView("build")}
+                onExit={onBack}
               />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="artifact"
-              {...viewMotion}
-            >
-              <ErrorBoundary fallback={
-                <div role="alert" className="reading-column space-y-4 py-6">
-                  <h1 className="type-serif-title-page">Preview couldn’t open</h1>
-                  <p className="type-body">Your answers are still here. Download a draft backup before reloading this tab.</p>
-                  <SoftButton onClick={() => setView("build")}>Back to answers</SoftButton>
-                </div>
-              }>
-                <Suspense fallback={<p role="status" className="reading-column type-caption py-6 text-parichay-muted">Preparing your preview…</p>}>
-                  <ArtifactStudio
-                    manual={manual}
-                    onBackToAnswers={() => setView("build")}
-                    onExit={onBack}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </Suspense>
+          </ErrorBoundary>
+        )}
       </div>
-
     </div>
   );
 }

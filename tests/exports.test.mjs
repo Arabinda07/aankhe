@@ -76,12 +76,17 @@ function checkPDF(path, format, openings) {
   const text = execFileSync("pdftotext", ["-enc", "UTF-8", path, "-"], { encoding: "utf8", windowsHide: true });
   checkContent(text, format);
   const pages = text.trim().split("\f");
+  assert.ok(pages.some(page => /NoteOnlyMarkx{180}EndMark/.test(page.replace(/\s/g, ""))),
+    "Keep the short standalone note together");
   assert.ok(pages.length >= 2 && pages.every(s => s.trim()), "Expected a multipage PDF without blank pages");
+  if (format === "full") assert.equal(pages.length, 2, "The closing section should fit on the second page");
   for (const opening of openings) {
     assert.ok(pages.some(page => page.replace(/\s/g, "").includes(opening)), "Detached section heading: " + opening);
   }
-  if (format === "private") {
+  if (format !== "summary") {
     assert.match(pages.at(-1), /ClosingMarkNote[\s\S]*Made with Parichay/);
+  }
+  if (format === "private") {
     assert.doesNotMatch(text, /How to talk with me|demand or a diagnosis/);
     assert.doesNotMatch(text, /Private answer\s*\f/);
   }
@@ -191,7 +196,7 @@ test("print and image outputs use only the selected format on desktop and mobile
           await image.waitFor();
           if (isPrivate) {
             assert.equal(await button(/Copy link|QR code|message|Turn on URL Mode/i).count(), 0);
-            assert.ok(await page.getByText(/Keep these files on your device/).isVisible());
+            assert.ok(await page.getByText(/Keep this file on your device/).isVisible());
           }
           if (engine === "chromium") {
             const count = await page.evaluate(() => window.printCount);

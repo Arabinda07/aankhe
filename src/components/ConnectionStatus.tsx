@@ -28,7 +28,7 @@ export function ConnectionStatus() {
   return (
     <div role="status" className="reader-gutter">
       {isOnline !== null && (
-        <p className="reading-column type-caption flex items-center gap-2 py-2 text-parichay-muted">
+        <p className="workspace type-caption flex items-center gap-2 py-2 text-parichay-muted">
           {isOnline ? (
             <WifiHigh size={18} aria-hidden="true" />
           ) : (

@@ -30,32 +30,26 @@ export function SoftButton({
   ...props 
 }: SoftButtonProps) {
   const variants = {
-    primary: 'bg-parichay-accent hover:bg-parichay-accent-dark text-parichay-on-accent',
-    secondary: 'bg-parichay-control border border-parichay-border-strong text-parichay-text hover:bg-parichay-control-hover',
-    ghost: 'bg-transparent text-parichay-muted hover:bg-parichay-control-hover hover:text-parichay-text',
-    danger: 'bg-parichay-danger-soft text-parichay-danger hover:bg-parichay-danger-soft/80 border border-parichay-danger/25'
-  };
-
-  const sizes = {
-    sm: 'min-h-11 px-4 py-2 text-sm',
-    md: 'min-h-12 px-6 py-3 text-base',
-    lg: 'min-h-12 px-6 py-3 text-base'
+    primary: 'text-parichay-accent hover:text-parichay-accent-dark font-semibold',
+    secondary: 'text-parichay-text hover:text-parichay-accent',
+    ghost: 'text-parichay-muted hover:text-parichay-text',
+    danger: 'text-parichay-danger'
   };
 
   return (
     <button
       type="button"
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-sm font-medium leading-snug transition-colors duration-150 disabled:pointer-events-none disabled:bg-parichay-control-hover disabled:text-parichay-muted',
+        'inline-flex min-h-11 min-w-11 max-w-full items-center gap-2 py-2 text-left font-medium leading-snug disabled:text-parichay-muted disabled:cursor-not-allowed',
         forward && "forward-action",
         variants[variant],
-        sizes[size],
+        size === 'sm' ? 'text-sm' : 'text-base',
         className
       )}
       {...props}
     >
       {children}
-      {forward && <ArrowRight size={16} aria-hidden="true" className="shrink-0" />}
+      {forward && <ArrowRight size={20} aria-hidden="true" className="shrink-0" />}
     </button>
   );
 }

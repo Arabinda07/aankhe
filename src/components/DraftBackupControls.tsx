@@ -81,8 +81,8 @@ export function DraftBackupControls({
   };
 
   return (
-    <div className={compact ? "" : "rounded-sm border border-parichay-border-strong bg-parichay-surface p-4 sm:px-5 sm:py-4"}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
         <div className="space-y-1">
           {!compact && <p className="type-ui-label text-parichay-heading">Draft backup</p>}
           <p id="backup-warning" className="type-caption text-parichay-muted">
@@ -90,12 +90,12 @@ export function DraftBackupControls({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-6">
           <button
             type="button"
             aria-describedby="backup-warning"
             onClick={handleSavePrivateFile}
-            className="type-ui-label inline-flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border-strong bg-parichay-control px-3.5 py-2 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+            className="type-ui-label inline-flex min-h-11 items-center gap-2 text-parichay-accent hover:text-parichay-text"
           >
             <DownloadSimple size={18} aria-hidden="true" />
             <span>Download backup</span>
@@ -104,7 +104,7 @@ export function DraftBackupControls({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="type-ui-label inline-flex min-h-11 items-center gap-2 rounded-sm border border-parichay-border-strong bg-parichay-control px-3.5 py-2 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+            className="type-ui-label inline-flex min-h-11 items-center gap-2 text-parichay-accent hover:text-parichay-text"
           >
             <UploadSimple size={18} aria-hidden="true" />
             <span>Restore backup</span>

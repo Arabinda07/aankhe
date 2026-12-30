@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useRef, useState } from "react";
-import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { ArrowUpRight } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
 import type { ModeId, OnboardingContext } from "../lib/schemaTypes";
 import { SwitchboardSetup } from "./SwitchboardSetup";
 
 declare const __SAMPLE_EXCERPT__: string;
+const [situation, request] = __SAMPLE_EXCERPT__.split(/(?<=it helps if you )/);
 
 const loadSample = () => import("./SampleIntroShowcase");
 const SampleIntroShowcase = lazy(() => loadSample().then(module => ({ default: module.SampleIntroShowcase })));
@@ -26,52 +28,59 @@ export function Switchboard(props: SwitchboardProps) {
   const [expanded, setExpanded] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
 
-  function collapse() {
-    setExpanded(false);
-    trigger.current?.focus({ preventScroll: true });
-    trigger.current?.scrollIntoView({ block: "start" });
-  }
+  const back = useRef<HTMLButtonElement>(null);
+  const homeScroll = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (homeScroll.current === null) return;
+    if (expanded) {
+      window.scrollTo(0, 0);
+      back.current?.focus({ preventScroll: true });
+    } else {
+      window.scrollTo(0, homeScroll.current);
+      trigger.current?.focus({ preventScroll: true });
+      trigger.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [expanded]);
 
   return (
     <div className="reader-gutter">
-      <div className="reading-column pt-8 sm:pt-12">
-        <h1 className="type-serif-title text-parichay-heading">Your Story, Always Ready.</h1>
-        <p className="type-lead mt-3 text-parichay-muted">
-          Write a short intro about how you work or what helps you feel understood. You choose what to share.
-        </p>
-        <div className="mt-6 mb-8">
-          <button
-            type="button"
-            ref={trigger}
-            aria-expanded={expanded}
-            aria-controls="sample-intro"
-            onFocus={preloadSample}
-            onPointerEnter={preloadSample}
-            onClick={() => setExpanded(!expanded)}
-            className="type-ui-label inline-flex min-h-11 scroll-mt-6 items-center gap-2 text-parichay-accent focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            Sample intro
-            <CaretDown size={16} className={expanded ? "rotate-180" : ""} aria-hidden="true" />
-          </button>
-          <div id="sample-intro" hidden={!expanded}>
-            {expanded && (
-              <Suspense fallback={<p role="status">Preparing your intro</p>}>
-                <SampleIntroShowcase />
-                <button type="button" onClick={collapse} className="type-ui-label mt-4 min-h-11 text-parichay-accent">
-                  Close sample
-                </button>
-              </Suspense>
-            )}
+      <div className="workspace home-layout" hidden={expanded}>
+        <SwitchboardSetup {...props}>
+          <div className="home-opener">
+            <h1>{situation}<em className="text-parichay-accent">{request}</em></h1>
+            <div className="postbox" aria-hidden="true" />
+            <div className="home-source text-parichay-muted">
+              For someone close
+              <button
+                type="button"
+                ref={trigger}
+                onFocus={preloadSample}
+                onPointerEnter={preloadSample}
+                onClick={() => {
+                  homeScroll.current = window.scrollY;
+                  setExpanded(true);
+                }}
+                className="flex min-h-11 items-center gap-2 text-left font-medium text-parichay-accent"
+              >
+                Read the sample
+                <ArrowUpRight size={18} aria-hidden="true" />
+              </button>
+            </div>
           </div>
-          {!expanded && (
-            <figure>
-              <figcaption className="type-caption mb-1 text-parichay-muted">For someone close</figcaption>
-              <blockquote className="type-artifact-prose">“{__SAMPLE_EXCERPT__}”</blockquote>
-            </figure>
-          )}
-        </div>
-        <SwitchboardSetup {...props} />
+        </SwitchboardSetup>
       </div>
+      {expanded && (
+        <section id="sample-intro" aria-label="Sample intro" className="letter-tools">
+          <button type="button" ref={back} onClick={() => setExpanded(false)}
+            className="flex min-h-11 items-center gap-2 text-left text-parichay-accent">
+            <ArrowLeft size={18} aria-hidden="true" /> Back to setup
+          </button>
+          <Suspense fallback={<p className="w-full" role="status">Loading sample…</p>}>
+            <SampleIntroShowcase />
+          </Suspense>
+        </section>
+      )}
     </div>
   );
 }

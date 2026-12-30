@@ -16,14 +16,14 @@ export function UpdatePrompt() {
 
   return (
     <div className="reader-gutter py-4">
-      <div className="reading-column space-y-2">
+      <div className="workspace space-y-2">
         <p role="status" className="type-caption">
           <strong>Update available.</strong>{" "}
           {inManual
             ? "Download a backup to keep your draft. You can update after you leave this intro."
             : "Refresh this tab to use the latest version of Parichay."}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-5">
           {!inManual && <SoftButton size="sm" onClick={refresh}>Refresh</SoftButton>}
           <SoftButton size="sm" variant="secondary" onClick={() => setRefresh(null)}>Later</SoftButton>
         </div>

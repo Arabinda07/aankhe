@@ -6,12 +6,9 @@ import { cn } from "../lib/utils";
 import { ParichayMark } from "./ParichayMark";
 // Capture beforeinstallprompt before the lazy mobile menu opens.
 import "../hooks/useInstallPrompt";
-import { Monitor } from "@phosphor-icons/react/dist/csr/Monitor";
 import { Moon } from "@phosphor-icons/react/dist/csr/Moon";
 import { Sun } from "@phosphor-icons/react/dist/csr/Sun";
 import { useThemePreference } from "../hooks/useThemePreference";
-
-const ThemeSwitcher = lazy(() => import("./ThemeSwitcher"));
 
 const MobileHeaderMenu = lazy(() =>
   import("./MobileHeaderMenu").then((module) => ({
@@ -33,7 +30,7 @@ export function SiteHeader() {
 
   return (
     <header className="site-header reader-gutter pt-4 sm:pt-8">
-      <div className="site-header-inner reading-column @container flex min-h-14 flex-wrap items-center justify-between gap-2">
+      <div className="workspace @container flex min-h-14 flex-wrap items-center justify-between gap-2">
         <NavLink
           to="/"
           end
@@ -46,7 +43,7 @@ export function SiteHeader() {
           <nav className="type-ui-label hidden items-center gap-5 @min-[36rem]:flex" aria-label="Site">
             <NavLink to={HOW_IT_WORKS_PATH} className={infoNavClassName}>How it works</NavLink>
             <NavLink to={PRIVACY_PATH} className={infoNavClassName}>Privacy</NavLink>
-            {pathname !== "/" && pathname !== HOW_IT_WORKS_PATH && (
+            {pathname === PRIVACY_PATH && (
               <Link to="/#onboarding" className="inline-flex min-h-11 items-center text-parichay-accent">Create your intro</Link>
             )}
           </nav>
@@ -60,7 +57,7 @@ export function SiteHeader() {
             onClick={openMobileMenu}
             onFocus={prepareMobileMenu}
             onPointerEnter={prepareMobileMenu}
-            className="site-menu-trigger inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2 @min-[36rem]:hidden"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2 @min-[36rem]:hidden"
           >
             <List size={24} aria-hidden="true" />
           </button>
@@ -80,23 +77,19 @@ export function SiteHeader() {
 }
 
 function ThemeControl() {
-  const { preference } = useThemePreference();
-  const [loaded, setLoaded] = useState(false);
-  const Icon = preference === "system" ? Monitor : preference === "dark" ? Moon : Sun;
-  const trigger = (
+  const { resolvedTheme, setPreference } = useThemePreference();
+  const target = resolvedTheme === "dark" ? "light" : "dark";
+  const Icon = target === "dark" ? Moon : Sun;
+  return (
     <button
       type="button"
-      aria-label={`Theme: ${preference}`}
-      aria-haspopup="menu"
-      onClick={loaded ? undefined : () => setLoaded(true)}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-parichay-muted transition-colors hover:bg-parichay-control-hover hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+      aria-label={`Switch to ${target} mode`}
+      onClick={() => setPreference(target)}
+      className="inline-flex min-h-11 min-w-11 items-center justify-center text-parichay-text hover:text-parichay-accent"
     >
-      <Icon size={20} aria-hidden="true" />
+      <Icon size={23} aria-hidden="true" />
     </button>
   );
-  return loaded
-    ? <Suspense fallback={trigger}><ThemeSwitcher>{trigger}</ThemeSwitcher></Suspense>
-    : trigger;
 }
 
 function infoNavClassName({ isActive }: { isActive: boolean }) {

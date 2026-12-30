@@ -8,12 +8,10 @@ import { Eye } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlash } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { LockKey } from "@phosphor-icons/react/dist/csr/LockKey";
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import * as RadioGroup from "@radix-ui/react-radio-group";
 import type { ManualWorkspace } from "../../lib/manualWorkspace";
 import type { Question, Visibility } from "../../lib/schemaTypes";
 import { findQuestionOption, getOptionLabel } from "../../lib/protocolManifest";
-import { cn } from "../../lib/utils";
-import { AnswerInput } from "../QuestionStep";
+import { AnswerInput, VisibilityControl } from "../QuestionStep";
 
 interface AnswerReviewProps {
   workspace: ManualWorkspace;
@@ -103,6 +101,12 @@ export function AnswerReview({ workspace }: AnswerReviewProps) {
   );
 }
 
+function focusAnswer(editor: HTMLDivElement | null) {
+  if (!editor) return;
+  const selected = editor.querySelector<HTMLInputElement>("input[type=radio]:checked");
+  (selected ?? editor.querySelector<HTMLElement>("input, textarea, button"))?.focus();
+}
+
 function ReviewAnswer({
   question,
   workspace,
@@ -122,31 +126,19 @@ function ReviewAnswer({
 
   return (
     <article className="space-y-2 [overflow-wrap:anywhere]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h4 id={labelId} className="type-ui-label">
-            {question.label}
-          </h4>
-          {question.helperText && (
-            <p id={helperId} className="type-caption text-parichay-muted">
-              {question.helperText}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          id={`edit-${question.id}`}
-          onClick={onToggleEdit}
-          className="type-ui-label flex min-h-11 items-center gap-2 text-parichay-accent"
-          aria-expanded={isEditing}
-        >
-          <PencilSimple size={16} aria-hidden="true" />
-          {isEditing ? "Done" : "Edit answer"}
-        </button>
+      <div className="space-y-1">
+        <h4 id={labelId} className="type-caption text-parichay-muted">
+          {question.label}
+        </h4>
+        {question.helperText && (
+          <p id={helperId} className="type-caption text-parichay-muted">
+            {question.helperText}
+          </p>
+        )}
       </div>
 
       {isEditing ? (
-        <div className="space-y-4">
+        <div ref={focusAnswer} className="space-y-4">
           <AnswerInput
             question={question}
             value={value}
@@ -162,7 +154,7 @@ function ReviewAnswer({
             className="type-answer-field w-full resize-y rounded-sm border border-parichay-border-strong bg-parichay-paper-muted p-4 text-parichay-text placeholder:text-parichay-muted transition-colors focus:border-parichay-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-parichay-focus"
             aria-label={`Optional note for ${question.label}`}
           />
-          <ReviewVisibility
+          <VisibilityControl
             questionId={question.id}
             visibility={visibility}
             onVisibilityChange={(nextVisibility) => workspace.updateVisibility(question.id, nextVisibility)}
@@ -172,53 +164,23 @@ function ReviewAnswer({
         <div className="space-y-3">
           {value !== undefined && <p className="type-artifact-prose whitespace-pre-line">{formatAnswer(value, question)}</p>}
           {note && <p className="type-artifact-prose whitespace-pre-line text-parichay-muted">Note: {note}</p>}
-          <VisibilityBadge visibility={visibility} />
         </div>
       )}
+      <div className="flex flex-wrap items-center gap-x-5">
+        {!isEditing && <VisibilityBadge visibility={visibility} />}
+        <button
+          type="button"
+          id={`edit-${question.id}`}
+          onClick={onToggleEdit}
+          className="type-ui-label flex min-h-11 items-center gap-2 text-parichay-accent"
+          aria-label={`${isEditing ? "Done" : "Edit answer"} ${question.label}`}
+          aria-expanded={isEditing}
+        >
+          <PencilSimple size={16} aria-hidden="true" />
+          {isEditing ? "Done" : "Edit answer"}
+        </button>
+      </div>
     </article>
-  );
-}
-
-function ReviewVisibility({
-  questionId,
-  visibility,
-  onVisibilityChange,
-}: {
-  questionId: string;
-  visibility: Visibility;
-  onVisibilityChange: (visibility: Visibility) => void;
-}) {
-  return (
-    <div>
-      <p className="type-ui-label mb-2 text-parichay-text" id={`review-visibility-${questionId}-label`}>Visibility</p>
-      <RadioGroup.Root
-        value={visibility}
-        onValueChange={(value) => onVisibilityChange(value as Visibility)}
-        aria-labelledby={`review-visibility-${questionId}-label`}
-        className="flex w-full flex-wrap gap-x-5"
-      >
-        {[
-          { id: "share" as const, label: "Share", icon: <Eye size={16} weight={visibility === "share" ? "fill" : "regular"} aria-hidden="true" /> },
-          { id: "private" as const, label: "Private", icon: <LockKey size={16} weight={visibility === "private" ? "fill" : "regular"} aria-hidden="true" /> },
-          { id: "hide" as const, label: "Hide", icon: <EyeSlash size={16} weight={visibility === "hide" ? "fill" : "regular"} aria-hidden="true" /> },
-        ].map((option) => (
-          <RadioGroup.Item
-            key={option.id}
-            value={option.id}
-            className={cn(
-              "type-ui-label min-h-11 flex items-center gap-2",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
-              visibility === option.id
-                ? "text-parichay-accent"
-                : "text-parichay-muted hover:bg-parichay-control-hover hover:text-parichay-text"
-            )}
-          >
-            {option.icon}
-            {option.label}
-          </RadioGroup.Item>
-        ))}
-      </RadioGroup.Root>
-    </div>
   );
 }
 

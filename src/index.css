@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./home.css";
+@import "./artifact.css";
 
 @font-face {
   font-family: "Geist";
@@ -340,34 +342,9 @@ button:focus-visible {
   box-shadow: none;
 }
 
-button.forward-action {
-  justify-content: space-between;
-  text-align: left;
-}
-
-/* Keep the outer focus outline clear of the pixel steps. */
-@media (forced-colors: none) {
-  button.bg-parichay-accent:not(:focus-visible) {
-    border-radius: 0;
-    clip-path: polygon(
-      0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
-      calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
-      100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px),
-      calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
-      4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px)
-    );
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  button:enabled {
-    transition: scale 160ms cubic-bezier(.23, 1, .32, 1), color 150ms, background-color 150ms, border-color 150ms;
-  }
-  button:enabled:active { scale: .98; }
-  .forward-action svg { transition: translate 150ms; }
-  @media (hover: hover) {
-    .forward-action:enabled:hover svg { translate: 2px; }
-  }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .forward-action svg { transition: translate 150ms cubic-bezier(.23, 1, .32, 1); }
+  .forward-action:enabled:hover svg { translate: 3px; }
 }
 
 @layer components {
@@ -379,8 +356,6 @@ button.forward-action {
 
   .type-serif-title,
   .type-serif-title-page,
-  .type-artifact-title,
-  .type-artifact-heading,
   .type-reading-heading,
   .type-artifact-prose {
     font-family: var(--font-serif);
@@ -388,8 +363,7 @@ button.forward-action {
 
   .type-serif-title { font-style: italic; }
 
-  .type-serif-title-page,
-  .type-artifact-title {
+  .type-serif-title-page {
     font-size: clamp(1.75rem, 3vw, 2.125rem);
     font-weight: 500;
     line-height: 1.2;
@@ -401,7 +375,6 @@ button.forward-action {
     font: 400 clamp(1.5rem, 3vw, 1.75rem)/1.3 var(--font-editor);
   }
 
-  .type-artifact-heading,
   .type-reading-heading {
     font-size: clamp(1.1875rem, 2vw, 1.3125rem);
     font-weight: 550;
@@ -413,6 +386,27 @@ button.forward-action {
   .type-artifact-prose {
     font-size: 1.125rem;
     line-height: 1.6;
+  }
+
+  .manual-preview-shell { overflow-wrap: anywhere; }
+  .type-artifact-title {
+    font: 420 2.5rem/1.1 var(--font-serif);
+    letter-spacing: -.036em;
+    text-wrap: balance;
+  }
+  .type-artifact-heading {
+    font: italic 460 1.4375rem/1.3 var(--font-serif);
+    letter-spacing: -.015em;
+  }
+  .manual-preview-shell .type-artifact-prose {
+    line-height: 1.58;
+    letter-spacing: -.006em;
+    text-wrap: pretty;
+  }
+  .manual-preview-shell section:first-of-type p:first-child {
+    font: 410 1.5rem/1.27 var(--font-serif);
+    letter-spacing: -.022em;
+    margin-bottom: 1.5rem;
   }
 
   .type-lead,
@@ -453,14 +447,14 @@ button.forward-action {
     overflow-wrap: anywhere;
   }
 
-  .site-header:has(~ main [data-manual-builder="build"]) {
-    order: 1;
-    padding-block: 1rem calc(1rem + var(--safe-area-bottom));
+  .workspace {
+    width: min(100%, 76rem);
+    margin-inline: auto;
+    overflow-wrap: anywhere;
   }
 
   [data-manual-builder="build"] {
     touch-action: pan-y pinch-zoom;
-    container-type: inline-size;
   }
 
   .postbox {
@@ -476,16 +470,6 @@ button.forward-action {
 
   @container (width < 352px) {
     .postbox { width: 152px; height: 128px; }
-  }
-
-  @container (width >= calc(38rem + 752px)) {
-    .reading-column:has(> .postbox) { position: relative; }
-    .postbox {
-      position: absolute;
-      top: 0;
-      left: calc(100% + 2rem);
-      margin: 0;
-    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -504,24 +488,55 @@ button.forward-action {
   }
 
   .reader-gutter {
-    --reading-margin: min(6.25vw, 1.5rem);
+    --reading-margin: min(6.25vw, 24px);
     padding-inline: var(--reading-margin);
   }
 }
 
 @media screen {
-  body:has([data-shared-intro]) .site-header {
-    padding-top: clamp(1rem, 3vh, 2.5rem);
+  [data-manual-builder] > .reader-gutter, .reader-gutter:has(> #sample-intro) { container-type: inline-size; }
+  .builder-body {
+    width: min(100%, 43rem);
+    margin: 1rem auto 0;
+    overflow-wrap: anywhere;
   }
-
-  body:has([data-shared-intro]) .site-menu-trigger {
-    display: inline-flex;
-    background-color: transparent;
+  .builder-body aside {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
   }
-
-  body:has([data-shared-intro]) .site-header nav,
-  body:has([data-shared-intro]) .site-header nav + div,
-  body:has([data-shared-intro]) footer { display: none; }
+  .builder-body .postbox { display: none; }
+  #sections { width: 100%; }
+  .builder-width { min-width: 0; }
+  .builder-width .type-question-builder {
+    max-width: none;
+    font: 420 clamp(1.95rem, 3.4vw, 3.25rem)/1.1 var(--font-editor);
+    letter-spacing: -.035em;
+  }
+  .builder-width .type-choice { font-size: 1.1rem; font-weight: 445; }
+  .builder-width .type-choice:has(:checked) { font-weight: 575; }
+  .builder-width .type-answer-field { font-size: 1.25rem; }
+  @container (width >= 65rem) {
+    .builder-body {
+      width: min(100%, 67rem);
+      margin-top: clamp(2.5rem, 7vh, 5rem);
+      display: grid;
+      grid-template-columns: 28% minmax(0, 1fr);
+      gap: 8%;
+      align-items: start;
+    }
+    .builder-body aside { display: block; }
+    .builder-body .postbox { display: block; width: 228px; height: 192px; margin: 2.5rem 0 0; }
+  }
+  .letter-width { width: min(100%, 63rem); margin-inline: auto; overflow-wrap: anywhere; }
+  .info-page { width: min(100%, 41rem); font-size: 1.1rem; }
+  .info-page h1 { font-size: clamp(2.25rem,4vw,3.75rem); letter-spacing: -.035em; }
+  .info-page h2 { font-size: 1.45rem; font-weight: 480; }
+  .info-page blockquote { font: italic 420 1.55rem/1.38 var(--font-serif); }
+  body:has([data-shared-intro], .route-loading) footer { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -542,12 +557,12 @@ button.forward-action {
 }
 
 [data-exporting] > div {
-  padding-block: 4rem;
+  padding: 64px;
 }
 
-/* The export canvas and printed pages use the full reading measure. */
-[data-exporting] .type-artifact-title { font-size: 2.125rem; }
-[data-exporting] .type-artifact-heading { font-size: 1.3125rem; }
+[data-exporting] .type-artifact-title { font-size: 44px; }
+[data-exporting] .type-artifact-prose { font-size: 20px; }
+[data-exporting] section:first-of-type p:first-child { font-size: 28px; }
 
 @media print {
   @page {
@@ -561,8 +576,7 @@ button.forward-action {
     min-height: 0;
   }
 
-  .type-artifact-title { font-size: 2.125rem; }
-  .type-artifact-heading { font-size: 1.3125rem; }
+  .manual-preview-shell { max-width: 40rem; margin-inline: auto; }
 
   header, nav, button, footer, [data-exporting] {
     display: none !important;
@@ -603,11 +617,15 @@ button.forward-action {
   }
 
   .manual-preview-shell .type-artifact-prose {
+    font-size: 12.75pt;
+    line-height: 1.5;
     orphans: 3;
     widows: 3;
   }
 
-  .manual-preview-shell section:has(> .type-artifact-heading) {
+  /* Keep a closing note together when it fits. Long notes can still split. */
+  .manual-preview-shell section p:last-child,
+  .manual-preview-shell section:last-of-type {
     break-inside: avoid;
   }
 

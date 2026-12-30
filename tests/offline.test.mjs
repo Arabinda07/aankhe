@@ -56,10 +56,11 @@ test("mobile theme, early install event and fallback work with blocked storage",
   assert.equal(prevented, true);
   const color = () => page.locator('meta[name="theme-color"]').getAttribute("content");
   const light = await color();
-  await button(page, "Theme: system").tap();
-  await page.getByRole("menuitemradio", { name: "Dark" }).tap();
+  await button(page, "Switch to dark mode").tap();
   await page.locator("html.dark").waitFor({ state: "attached" });
   assert.notEqual(await color(), light);
+  await button(page, "Switch to light mode").tap();
+  assert.equal(await color(), light);
   await openMenu.tap();
   await button(page, "Install Parichay").tap();
   const sheet = page.getByRole("dialog", { name: "Install Parichay" });
@@ -147,7 +148,7 @@ test("one deferred worker, offline deep route and PNG, update with an unsaved se
   await home.reload();
   await button(home, "Refresh").waitFor({ timeout: 5000 });
   await Promise.all([home.waitForEvent("load"), button(home, "Refresh").click()]);
-  await home.getByRole("heading", { name: "Your Story, Always Ready." }).waitFor();
+  await home.locator("#onboarding").waitFor();
   await home.waitForFunction(() => window.registrations.length);
   assert.equal(await home.evaluate(async () => (await navigator.serviceWorker.ready).waiting), null);
   assert.equal(await button(home, "Refresh").count(), 0);

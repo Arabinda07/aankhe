@@ -158,8 +158,13 @@ test("clearing the last answer restores focus and offers a way back", async t =>
   const details = button(page, /Review individual answers/);
   await details.press("Enter");
   const edit = page.locator("#edit-T_M_01");
+  const response = page.getByText("Only response", { exact: true }).first();
+  assert.ok((await edit.boundingBox()).y >= (await response.boundingBox()).y);
+  await page.getByRole("button", { name: "Edit answer " + await page.locator("#review-T_M_01-label").innerText() }).waitFor();
   await edit.press("Enter");
-  await page.locator("#answer-review-panel").locator("[aria-labelledby=review-T_M_01-label]").fill("");
+  const field = page.locator("#answer-review-panel [aria-labelledby=review-T_M_01-label]");
+  assert.ok(await field.evaluate(el => el === document.activeElement));
+  await field.fill("");
   await edit.press("Enter");
   assert.ok(await details.evaluate(el => el === document.activeElement));
   assert.equal(await button(page, "Continue to share or save").count(), 0);
@@ -181,8 +186,19 @@ test("the shared manual opens directly on readable prose with one set of actions
     await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
     const box = await prose.boundingBox();
     assert.ok(box.y + 30 < page.viewportSize().height, "First line visible at " + width);
-    assert.ok(Math.abs(box.width - Math.min(608, width - (width === 320 ? 40 : 48))) < 1,
+    assert.ok(box.width >= Math.min(540, width * .84) && box.width <= 720,
       "Prose width at " + width + " was " + box.width);
+    const first = intro.locator("section p").first();
+    const heading = await intro.locator("section .type-artifact-heading").first().boundingBox();
+    const lead = await first.boundingBox();
+    if (width >= 1440) {
+      const title = await intro.getByRole("heading", { level: 1 }).boundingBox();
+      assert.ok(heading.x + heading.width < lead.x && Math.abs(heading.y - lead.y) < 22);
+      assert.ok(Math.abs(lead.x - title.x) < 1, "The prose should align with the title");
+    }
+    if (width <= 768) assert.ok(heading.y + heading.height <= lead.y);
+    const sizes = await intro.locator("section p").evaluateAll(nodes => nodes.map(p => parseFloat(getComputedStyle(p).fontSize)));
+    assert.ok(sizes[0] > sizes[1] && sizes[1] >= 18);
     await fits(page);
   }
   await page.setViewportSize({ width: 320, height: 568 });
@@ -254,6 +270,8 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   await edit.click();
   const radio = page.locator("article").filter({ has: edit }).getByRole("radio", { name: "Private" });
   await radio.click();
+  assert.ok(await radio.isChecked());
+  assert.equal(await radio.locator("svg:visible").count(), 2, "Private has a lock and a visible check");
   assert.doesNotMatch(JSON.stringify(raw(page.url())), /marker01|note01/);
   assert.match(await page.getByRole("status", { name: "Sharing summary" }).innerText(), /4 included.*2 private.*1 omitted/s);
   assert.ok(await radio.evaluate(el => el === document.activeElement));
@@ -288,17 +306,24 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
   await upload(page, draft());
   await page.getByText("Draft restored in Memory Mode.").waitFor();
   await click(page, "Preview");
+  const columns = new Map();
+  const prose = page.locator("[data-print-root] section p").first();
+  for (const width of [320,390,639,640,943,944,1024,1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    columns.set(width, await prose.boundingBox());
+  }
+  assert.ok(Math.abs(columns.get(944).width - columns.get(943).width) < 4);
+  await page.setViewportSize({ width: 390, height: 844 });
   await review(page);
   await send(page);
   await button(page, "Save image").first().waitFor();
-  const prose = page.locator("[data-print-root] section p").first();
-  for (const width of [320,390,639,640,943,944,1024]) {
+  for (const [width, preview] of columns) {
     await page.setViewportSize({ width, height: 844 });
     await fits(page);
     const body = await prose.boundingBox();
     const print = await button(page, "Print or save PDF").boundingBox();
-    if (width < 944) assert.ok(print.y < body.y, "Delivery actions precede the document");
-    else assert.ok(body.width >= 560 && body.x + body.width + 48 <= print.x, "Room for prose and controls");
+    assert.ok(print.y + print.height <= body.y, "Delivery actions precede the document");
+    assert.ok(Math.abs(body.x - preview.x) < 1 && Math.abs(body.width - preview.width) < 1);
     for (const name of ["Print or save PDF", "Show QR code", "Add a message", "URL Mode"]) {
       assert.ok(await button(page, name).isVisible(), name);
     }
@@ -350,8 +375,8 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
 test("invalid routes return to Home", async t => {
   const page = await open(t, "/missing");
   await page.waitForURL(baseURL);
-  await page.getByRole("heading", { name: "Your Story, Always Ready." }).waitFor();
-  await page.getByRole("radio", { name: /^Work/ }).waitFor();
+  await page.getByRole("heading", { name: "Who’s your intro for?" }).waitFor();
+  await page.getByRole("button", { name: /^Work/ }).waitFor();
 });
 
 test("invalid links, hash navigation and unsaved work guards", async t => {
@@ -411,8 +436,11 @@ test("cancelled touch swipe stays in the builder, completed swipe exits", async 
     const touch = (type, x, y) => session.send("Input.dispatchTouchEvent", {
       type, touchPoints: x ? [{ x, y }] : [],
     });
-    await touch("touchStart", 40, 110);
-    await touch("touchMove", 160, 110);
+    const prompt = await page.locator("h1.type-question-builder").boundingBox();
+    const y = Math.round(prompt.y + prompt.height / 2);
+    assert.ok(await page.evaluate(y => document.elementFromPoint(40, y).matches("h1"), y));
+    await touch("touchStart", 40, y);
+    await touch("touchMove", 160, y);
     await touch("touchCancel");
     await input(page).waitFor();
     await touch("touchStart", 40, 300);
@@ -421,8 +449,8 @@ test("cancelled touch swipe stays in the builder, completed swipe exits", async 
     await touch("touchEnd");
     await page.waitForFunction(() => scrollY > 0);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    await touch("touchStart", 40, 110);
-    await touch("touchMove", 210, 110);
+    await touch("touchStart", 40, y);
+    await touch("touchMove", 210, y);
     await touch("touchEnd");
     await page.waitForURL(baseURL);
     return;
@@ -443,18 +471,17 @@ test("cancelled touch swipe stays in the builder, completed swipe exits", async 
 
 test("landing samples support keyboard selection and narrow screens", async t => {
   const page = await open(t, "/", 320);
-  await page.getByRole("heading", { name: "Your Story, Always Ready." }).waitFor();
-  const trigger = button(page, "Sample intro");
-  await page.getByRole("radio", { name: /^Hard conversation/ }).click();
+  await page.getByRole("heading", { name: "Who’s your intro for?" }).waitFor();
+  const trigger = button(page, "Read the sample");
   await trigger.press("Enter");
-  const scenarios = page.getByRole("group", { name: "Sample scenario" }).getByRole("button");
-  await scenarios.first().waitFor();
+  const scenarios = page.getByRole("combobox", { name: "Sample for" });
+  await scenarios.waitFor();
   const views = page.getByRole("group", { name: "Sample visibility view" }).getByRole("button");
-  assert.equal(await scenarios.count(), 4);
-  for (const scenario of await scenarios.all()) {
-    await scenario.focus();
-    await page.keyboard.press("Enter");
-    assert.equal(await scenario.getAttribute("aria-pressed"), "true");
+  assert.equal(await scenarios.getByRole("option").count(), 4);
+  await scenarios.focus();
+  for (const scenario of ["work", "me", "talk", "us"]) {
+    await scenarios.selectOption(scenario);
+    assert.equal(await scenarios.inputValue(), scenario);
     const included = await page.locator("main").innerText();
     await views.last().tap();
     assert.notEqual(await page.locator("main").innerText(), included);
@@ -463,10 +490,12 @@ test("landing samples support keyboard selection and narrow screens", async t =>
     await views.first().tap();
     assert.equal(await page.locator(".manual-preview-shell").getByText("Private answer").count(), 0);
   }
-  await click(page, "Close sample");
-  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+  await click(page, "Back to setup");
+  assert.equal(await scenarios.count(), 0);
   assert.ok(await trigger.evaluate(el => el === document.activeElement && el.getBoundingClientRect().top >= 0));
-  assert.ok(await page.getByRole("radio", { name: /^Hard conversation/ }).isChecked());
+  await button(page, /^Hard conversation/).press("Enter");
+  await button(page, "Back").press("Enter");
+  assert.ok(await button(page, /^Hard conversation/).evaluate(el => el === document.activeElement));
   assert.equal(await page.locator(".manual-preview-shell").count(), 0);
   await fits(page);
 });

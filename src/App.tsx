@@ -120,7 +120,7 @@ function AppContent() {
             <Route
               path="/"
               element={
-                <Switchboard onStart={handleStart} onManualIntentPreload={preloadManualBuilderOnIntent} />
+                <Switchboard key={location.key} onStart={handleStart} onManualIntentPreload={preloadManualBuilderOnIntent} />
               }
             />
             <Route
@@ -162,7 +162,7 @@ function AppContent() {
 
 function RouteFallback({ label }: { label: string }) {
   return (
-    <div className="reader-gutter py-10">
+    <div className="route-loading reader-gutter py-10">
       <p role="status" className="reading-column type-caption text-parichay-muted">{label}</p>
     </div>
   );

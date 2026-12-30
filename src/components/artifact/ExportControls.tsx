@@ -29,9 +29,9 @@ export function ExportControls({
   onPrint,
 }: ExportControlsProps) {
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
-        <SoftButton size="sm" className="px-2"
+    <>
+      <div className="flex flex-wrap items-center gap-x-5">
+        <SoftButton size="sm"
           variant={viewMode === "private" ? "primary" : "secondary"}
           onClick={onExportImage}
           disabled={isExporting}
@@ -45,7 +45,7 @@ export function ExportControls({
             {isExporting && <span className="col-start-1 row-start-1">Exporting...</span>}
           </span>
         </SoftButton>
-        <SoftButton size="sm" className="px-2"
+        <SoftButton size="sm"
           variant="secondary"
           onClick={onPrint}
         >
@@ -59,6 +59,6 @@ export function ExportControls({
           Couldn’t save the image. Try again or use Print to save a PDF.
         </p>
       )}
-    </div>
+    </>
   );
 }

@@ -38,7 +38,7 @@ Use Geist for task surfaces and Source Serif 4 for moments where the manual shou
 
 ## Components
 
-- Setup presents one question at a time. Pair each radio button with a short label and description.
+- Setup opens with four direct audience choices. Follow with one question each for intent and depth.
 - Visibility controls pair text, icon, selected state, and screen-reader state.
 - Storage mode controls must name what happens to the user's answers.
 - Artifact surfaces should feel like a document, not a dashboard.
@@ -57,8 +57,7 @@ Use Geist for task surfaces and Source Serif 4 for moments where the manual shou
 - One primary action per area.
 - Remove copy that repeats the heading.
 - Prefer inline explanation to extra panels.
-- Use cards only for real choices, repeated items, or framed tools.
-- Never put cards inside cards.
+- Place choices directly on the page. Keep borders for writing areas and visible focus outlines for keyboard navigation.
 - Do not add decorative metrics, badges, blobs, gradient text, or glassmorphism.
 - Secondary question controls should not compete with answer choices.
 - Escape actions and skip actions are text buttons, not boxed cards.

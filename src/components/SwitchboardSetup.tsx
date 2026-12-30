@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import type React from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ManualDepth, ModeId, OnboardingContext } from "../lib/schemaTypes";
@@ -11,6 +12,7 @@ import { cn } from "../lib/utils";
 import { SoftButton } from "./SoftButton";
 
 interface SwitchboardSetupProps {
+  children: React.ReactNode;
   onStart: (mode: ModeId, onboarding?: OnboardingContext) => void;
   onManualIntentPreload: () => void;
 }
@@ -41,10 +43,10 @@ interface RecipientOption {
 }
 
 const RECIPIENTS: RecipientOption[] = [
-  { label: "Work", description: "For someone you work with, like a teammate or client.", mode: "work" },
-  { label: "Someone close", description: "For a friend, partner or family member.", mode: "me" },
-  { label: "Hard conversation", description: "For something you’d like to say before you talk.", mode: "talk" },
-  { label: "Two of us", description: "For things you’d like to agree on together.", mode: "us" },
+  { label: "Work", description: "A teammate or client", mode: "work" },
+  { label: "Someone close", description: "A friend, partner or relative", mode: "me" },
+  { label: "Hard conversation", description: "A note before you talk", mode: "talk" },
+  { label: "Two of us", description: "Something to agree on together", mode: "us" },
 ];
 
 const MISREAD_TOPICS = [
@@ -62,19 +64,24 @@ const DEPTHS: Array<{ id: ManualDepth; label: string; description: string }> = [
   { id: "deep", label: "Deeper intro", description: "36 questions" },
 ];
 
-export function SwitchboardSetup({ onStart, onManualIntentPreload }: SwitchboardSetupProps) {
+export function SwitchboardSetup({ children, onStart, onManualIntentPreload }: SwitchboardSetupProps) {
   const [recipient, setRecipient] = useState(RECIPIENTS[0]);
   const [misunderstanding, setMisunderstanding] = useState(MISREAD_TOPICS[0]);
   const [depth, setDepth] = useState<ManualDepth>("manual");
   const [step, setStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const audience = useRef<HTMLButtonElement>(null);
   const previousStep = useRef(step);
 
   useLayoutEffect(() => {
     if (previousStep.current === step) return;
     previousStep.current = step;
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    if (step === 0) {
+      audience.current?.focus();
+    } else {
+      window.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    }
   }, [step]);
 
   function advance() {
@@ -86,17 +93,33 @@ export function SwitchboardSetup({ onStart, onManualIntentPreload }: Switchboard
     onStart(recipient.mode, { recipient: recipient.label.toLowerCase(), misunderstanding, depth });
   }
 
+  if (step === 0) return (
+    <>
+      {children}
+      <section id="onboarding" tabIndex={-1} aria-labelledby="setup-question" className="home-choose scroll-mt-6">
+        <h2 id="setup-question">Who’s your intro for?</h2>
+        <p className="text-parichay-muted">Turn a few answers into an intro page. You choose what to share.</p>
+        <div className="home-choices">
+          {RECIPIENTS.map(item => (
+            <button key={item.mode} type="button" ref={recipient === item ? audience : null}
+              onClick={() => { setRecipient(item); setStep(1); }}>
+              <InkIcon name={item.mode} />
+              <span>{item.label} <ArrowRight size={18} aria-hidden="true" /></span>
+              <small className="text-parichay-muted">{item.description}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+
   return (
-    <aside id="onboarding" aria-label="Intro setup" tabIndex={-1} className="scroll-mt-6 space-y-3">
+    <section id="onboarding" aria-label="Intro setup" tabIndex={-1} className="home-task">
       <p className="type-meta tabular-nums text-parichay-muted">Step {step + 1} / 3</p>
-      <h2 ref={heading} id="setup-question" tabIndex={-1} className="type-question-builder scroll-mt-16 text-parichay-heading">
-        {["Who is this for?", "What should they understand?", "How many questions would you like?"][step]}
-      </h2>
+      <h1 ref={heading} id="setup-question" tabIndex={-1}>
+        {step === 1 ? "What should they understand?" : "How many questions would you like?"}
+      </h1>
       <div key={step} role="radiogroup" aria-labelledby="setup-question" className="space-y-1">
-        {step === 0 && RECIPIENTS.map(item => (
-          <Choice key={item.mode} label={item.label} description={item.description} icon={<InkIcon name={item.mode} />}
-            checked={recipient === item} onChange={() => setRecipient(item)} />
-        ))}
         {step === 1 && MISREAD_TOPICS.map(topic => (
           <Choice key={topic} label={topic}
             checked={misunderstanding === topic} onChange={() => setMisunderstanding(topic)} />
@@ -108,15 +131,13 @@ export function SwitchboardSetup({ onStart, onManualIntentPreload }: Switchboard
       </div>
 
       <div className="flex flex-wrap items-center gap-3 pt-2">
-        {step > 0 && (
-          <button
-            type="button"
-            onClick={() => setStep(step - 1)}
-            className="type-ui-label min-h-11 py-2 text-parichay-muted hover:text-parichay-text focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            Back
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setStep(step - 1)}
+          className="type-ui-label min-h-11 min-w-11 py-2 text-left text-parichay-muted hover:text-parichay-text focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          Back
+        </button>
         <SoftButton
           size="md"
           onClick={advance}
@@ -124,12 +145,12 @@ export function SwitchboardSetup({ onStart, onManualIntentPreload }: Switchboard
           onPointerEnter={onManualIntentPreload}
           onTouchStart={onManualIntentPreload}
           forward
-          className="ml-auto w-48 max-w-full gap-1.5 px-3"
+          className="ml-auto max-w-full"
         >
           {step < 2 ? "Continue" : "Start the questions"}
         </SoftButton>
       </div>
-    </aside>
+    </section>
   );
 }
 
@@ -154,8 +175,8 @@ function Choice({ label, description, icon, checked, onChange }: ChoiceProps) {
       />
       <span>
         <span className={cn("type-ui-label flex items-center gap-2", checked && "text-parichay-accent")}>
-          {label}
-          {checked && <CheckCircle size={16} weight="fill" className="shrink-0" aria-hidden="true" />}
+          <span>{label}</span>
+          <Check size={18} className={cn("shrink-0", !checked && "invisible")} aria-hidden="true" />
         </span>
         {description && <span className="type-caption mt-1 block text-parichay-muted">{description}</span>}
       </span>

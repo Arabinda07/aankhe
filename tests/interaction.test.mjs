@@ -30,14 +30,49 @@ async function open(t, options = {}) {
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 
+test("desktop offers four direct choices and reserves a reader while the sample loads", async t => {
+  const page = await open(t, { viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route("**/SampleIntroShowcase-*.js", async route => {
+    await pending;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.locator("#onboarding").waitFor();
+  const choices = page.locator("#onboarding button");
+  assert.equal(await choices.count(), 4);
+  assert.equal(new Set(await choices.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top))).size, 1);
+  const trigger = button(page, "Read the sample");
+  const back = button(page, "Back to setup");
+  let position;
+  try {
+    await trigger.press("Enter");
+    await back.waitFor();
+    assert.ok(await back.evaluate(el => el === document.activeElement));
+    assert.ok(await choices.first().isHidden());
+    assert.ok((await page.locator("#sample-intro").boundingBox()).height >= 800);
+    position = await back.boundingBox();
+  } finally {
+    release();
+  }
+  const letter = page.locator("#sample-intro article");
+  await letter.waitFor();
+  assert.deepEqual(await back.boundingBox(), position);
+  assert.ok((await letter.boundingBox()).width >= 700);
+  assert.ok((await letter.locator("section p").first().boundingBox()).y < 500);
+  await back.click();
+  assert.ok(await trigger.evaluate(el => el === document.activeElement));
+});
+
 test("setup keeps its primary action legible in forced colors and distinct depth icons", async t => {
   const page = await open(t, { forcedColors: "active" });
   await page.goto("/");
+  await page.getByRole("button", { name: /^Work/ }).press("Enter");
   const next = button(page, "Continue");
   await next.focus();
   assert.ok(await next.evaluate(el => getComputedStyle(el).outlineStyle === "solid"));
   const height = (await next.boundingBox()).height;
-  await next.click();
   await next.click();
   assert.equal((await button(page, "Start the questions").boundingBox()).height, height);
   const icons = page.locator("#onboarding label svg[width='24']");
@@ -48,18 +83,20 @@ test("the postbox moves beside the builder only when it fits and respects reduce
   const page = await open(t);
   await page.goto("/manual/work");
   const scene = page.locator(".postbox");
+  await page.locator("h1.type-question-builder").waitFor();
+  assert.ok(await scene.isHidden());
+  await page.setViewportSize({ width: 1440, height: 900 });
   await scene.scrollIntoViewIfNeeded();
   await page.locator(".postbox.in-view").waitFor();
   assert.equal(await scene.evaluate(el => el.getAnimations().length), 0);
-  await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => scrollTo(0, 0));
   const prompt = await page.locator("h1").boundingBox();
   const art = await scene.boundingBox();
-  assert.ok(art.x >= prompt.x + prompt.width && art.x + art.width <= 1440);
+  assert.ok(art.x >= 0 && art.x + art.width <= prompt.x);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(() => document.querySelector(".postbox").getAnimations().length > 0);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  assert.ok((await scene.boundingBox()).y > (await page.locator("summary").first().boundingBox()).y);
+  assert.ok(await scene.isHidden());
 });
 
 for (const count of [5, 36]) {
@@ -67,8 +104,7 @@ for (const count of [5, 36]) {
     const page = await open(t, { viewport: { width: 320, height: 568 } });
     await page.goto("/");
     const setup = page.locator("#onboarding");
-    await setup.getByRole("radio").first().check();
-    await button(page, "Continue").click();
+    await setup.getByRole("button", { name: /^Work/ }).click();
     await setup.getByRole("radio").first().check();
     await button(page, "Continue").click();
     await setup.getByRole("radio").nth(count === 5 ? 0 : 2).check();
@@ -130,20 +166,20 @@ test("Home stays usable while local fonts load", async t => {
     await pending;
     await route.continue();
   });
-  const first = page.getByRole("radio", { name: /^Work/ });
+  const first = page.getByRole("button", { name: /^Work/ });
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await first.waitFor();
     assert.equal(await page.evaluate(() => document.fonts.status), "loading");
-    await first.press("Space");
-    assert.ok(await first.isChecked());
     const box = await first.boundingBox();
     assert.ok(box.y + box.height <= 844);
+    await first.press("Space");
+    await page.getByRole("heading", { name: "What should they understand?" }).waitFor();
   } finally {
     release();
   }
   await page.evaluate(() => document.fonts.ready);
-  assert.ok(await first.evaluate(el => document.activeElement === el));
+  assert.ok(await page.locator("#setup-question").evaluate(el => document.activeElement === el));
   for (const url of requests) {
     if (url.protocol.startsWith("http")) assert.equal(url.origin, new URL(page.url()).origin);
   }
@@ -154,26 +190,32 @@ test("Home starts with the included excerpt and a visible first choice, with the
   const requests = [];
   page.on("request", request => requests.push(request.url()));
   await page.goto("/");
-  const first = page.getByRole("radio", { name: /^Work/ });
+  const first = page.getByRole("button", { name: /^Work/ });
   await first.waitFor();
   await page.evaluate(() => document.fonts.ready);
   const box = await first.boundingBox();
   assert.ok(box.y > 0 && box.y + box.height <= 844);
   const brand = page.getByRole("link", { name: "Parichay home" });
   assert.equal(await brand.innerText(), "Parichay");
-  assert.equal(await page.getByText("Your Story, Always Ready.", { exact: true }).count(), 1);
   assert.equal(requests.some(url => /\/(SampleIntroShowcase|ManualBuilder)-/.test(url)), false);
-  const quote = await page.locator("blockquote").innerText();
-  await button(page, "Sample intro").press("Enter");
+  const quote = await page.locator("h1").textContent();
+  const trigger = button(page, "Read the sample");
+  const scroll = await page.evaluate(() => { window.scrollTo(0, 80); return scrollY; });
+  await trigger.press("Enter");
   const firstLine = page.locator(".manual-preview-shell .type-artifact-prose").first();
-  assert.equal(quote, "“" + await firstLine.innerText() + "”");
+  assert.equal(quote, await firstLine.innerText());
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await button(page, "Back to setup").press("Space");
+  assert.equal(await page.evaluate(() => scrollY), scroll);
+  await trigger.press("Enter");
+  await firstLine.waitFor();
   assert.equal(await page.locator(".manual-preview-shell").count(), 1);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.evaluate(() => document.documentElement.style.fontSize = "200%");
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.equal(await brand.innerText(), "Parichay");
   assert.equal(await overflow(), 0);
-  await button(page, "Sample intro").press("Space");
+  await button(page, "Back to setup").press("Space");
   assert.equal(await overflow(), 0);
   await page.goto("/privacy");
   await button(page, "Open menu").click();
@@ -187,7 +229,9 @@ for (const path of ["/how-it-works", "/privacy"]) {
     const page = await open(t, { viewport: { width: 1024, height: 768 } });
     await page.goto(path);
     const main = page.getByRole("main");
-    assert.equal((await main.locator("h1").boundingBox()).width, 38 * 16);
+    const heading = await main.locator("h1").boundingBox();
+    assert.ok(heading.width >= 560 && heading.width <= 42 * 16);
+    assert.equal(heading.x * 2 + heading.width, 1024);
     const text = await main.innerText();
     assert.match(text, /Share\b.*included/is);
     assert.match(text, /Private copy/);
@@ -221,10 +265,9 @@ for (const path of ["/how-it-works", "/privacy"]) {
 test("setup through Send fits narrow and wide layouts, including a bottom inset", async t => {
   const page = await open(t);
   await page.goto("/");
-  await button(page, "Continue").waitFor();
+  await page.locator("#onboarding").waitFor();
   await fit(page, "Setup");
-  await page.getByRole("radio", { name: /^Hard conversation/ }).click();
-  await button(page, "Continue").click();
+  await page.getByRole("button", { name: /^Hard conversation/ }).click();
   await button(page, "Continue").click();
   await button(page, "Start the questions").click();
   const field = page.locator("[aria-labelledby^=question-]:is(input,textarea)");
@@ -298,10 +341,9 @@ test("navigation after interrupted speculative builder loading", async t => {
   await page.route(chunk, route => route.abort(), { times: 1 });
   await page.goto("/");
   const failed = page.waitForEvent("requestfailed", request => chunk.test(request.url()));
+  await page.getByRole("button", { name: /^Hard conversation/ }).click();
   await button(page, "Continue").focus();
   await failed;
-  await page.getByRole("radio", { name: /^Hard conversation/ }).click();
-  await button(page, "Continue").click();
   await button(page, "Continue").click();
   await button(page, "Start the questions").click();
   await page.locator("[data-manual-builder]").waitFor();
@@ -334,13 +376,13 @@ test("setup keeps choices on Back and delivers every recipient and depth", async
 
   for (const [i, mode] of ["work", "me", "talk", "us"].entries()) {
     for (const [j, depth] of depths.entries()) {
-      await group.waitFor();
-      assert.ok(await choices.first().isChecked());
+      const audience = setup.getByRole("button").nth(i);
+      await audience.waitFor();
+      assert.equal(await button(page, "Continue").count(), 0);
       const topic = (i * 3 + j) % topics.length;
       if (j === 0) {
-        await choices.first().focus();
-        for (let n = 0; n < i; n++) await page.keyboard.press("ArrowDown");
-        await page.keyboard.press("Tab");
+        await setup.getByRole("button").first().focus();
+        for (let n = 0; n < i; n++) await page.keyboard.press("Tab");
         await page.keyboard.press("Enter");
         await checkStep("What should they understand?", 6, 0);
         for (let n = 0; n < topic; n++) await page.keyboard.press("ArrowDown");
@@ -353,8 +395,10 @@ test("setup keeps choices on Back and delivers every recipient and depth", async
         await page.keyboard.press("Enter");
         await checkStep("What should they understand?", 6, topic);
         await button(page, "Back").press("Enter");
-        await checkStep("Who is this for?", 4, i);
-        await button(page, "Continue").press("Enter");
+        assert.ok(await audience.evaluate(el => el === document.activeElement));
+        await button(page, "Read the sample").press("Enter");
+        await button(page, "Back to setup").press("Enter");
+        await audience.press("Enter");
         await checkStep("What should they understand?", 6, topic);
         await button(page, "Continue").press("Enter");
         await checkStep("How many questions would you like?", 3, 0);
@@ -363,8 +407,7 @@ test("setup keeps choices on Back and delivers every recipient and depth", async
         await page.keyboard.press("Enter");
       } else {
         const act = j === 1 ? "tap" : "click";
-        await choices.nth(i)[act]();
-        await button(page, "Continue")[act]();
+        await audience[act]();
         await choices.nth(topic)[act]();
         await button(page, "Continue")[act]();
         for (const count of [5, 12, 36]) await group.getByText(count + " questions").waitFor();

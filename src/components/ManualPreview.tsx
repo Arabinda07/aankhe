@@ -18,7 +18,7 @@ export function ManualPreview({ manual, titleLevel = 3 }: ManualPreviewProps) {
   const date = new Date(manual.updatedAt);
 
   return (
-    <article data-mode={manual.mode} className="manual-preview-shell reading-column text-parichay-text">
+    <article data-mode={manual.mode} className="manual-preview-shell text-parichay-text">
       <Title className="type-artifact-title">{manual.title}</Title>
       <div className="type-meta mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-parichay-muted">
         <span>For {manual.audience}</span>

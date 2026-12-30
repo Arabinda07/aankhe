@@ -4,6 +4,7 @@
  */
 
 import type { ReactNode } from "react";
+import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { Link } from "react-router-dom";
 
 declare const __SAMPLE_EXCERPT__: string;
@@ -69,8 +70,8 @@ export function HowItWorksPage() {
         ))}
       </section>
 
-      <Link to="/#onboarding" className="inline-flex min-h-12 items-center rounded-sm bg-parichay-accent px-6 py-3 font-medium leading-snug text-parichay-on-accent hover:bg-parichay-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2">
-        Create your intro
+      <Link to="/#onboarding" className="inline-flex min-h-12 items-center gap-3 font-semibold text-parichay-accent hover:text-parichay-text">
+        Create your intro <ArrowRight size={20} aria-hidden="true" />
       </Link>
     </InfoShell>
   );
@@ -90,7 +91,7 @@ function VisibilityRules() {
 function InfoShell({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
   return (
     <div className="reader-gutter">
-      <article className="reading-column type-body space-y-8 pt-8 text-parichay-text sm:pt-12">
+      <article className="info-page reading-column type-body space-y-8 pt-8 text-parichay-text sm:pt-12">
         <header className="space-y-3">
           <h1 className="type-serif-title-page text-parichay-heading">{title}</h1>
           <p className="text-parichay-muted">{lead}</p>

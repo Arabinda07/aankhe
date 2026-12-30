@@ -23,23 +23,24 @@ Use the semantic roles in [the design map](../DESIGN.md). In `src/index.css`, `-
 
 ### Spacing and layout
 
-Use Tailwind spacing utilities. At a 16px root, allow 8–12px within a group, 16px between paragraphs, 24px between groups and 32–48px between sections. Use one `reader-gutter` around a centered `reading-column`. See [the design map](../DESIGN.md) for type sizes and reading rhythm.
+At a 16px root, allow 8–12px within a group, 16px between paragraphs and 24–48px between sections. Apply `reader-gutter` once. Group content with alignment and space on the same paper.
 
-On Share or save, stack controls above the document until the container has 56rem available. Above that threshold, reserve 18rem for controls and a 3rem gap. This leaves 35–38rem for the manual. Keep one set of actions and a return link at the end of long shareable documents.
+At 65rem of available width the builder places progress and the postbox beside the question. Below that, progress moves above the question and the illustration yields its space. Review pairs format choices with answer controls from 54rem. Keep Send controls above the document and offer a return link after long shareable intros.
 
 ### Interaction Standards
 
 - **Motion** Keep control feedback brief (150–200ms) and respect reduced motion.
 - **Controls:** Scale inputs, choice rows and segmented buttons should expose selected state semantically.
 - **Targets:** Touch and navigation controls are at least 44px in their interactive dimension.
-- **Elevation:** Shadows are avoided when possible. Surface layers are distinguished by 1px borders or subtle color shifts.
+- Keep boundaries on writing fields. Use checks or native indicators for selected choices and lac text with an arrow for forward actions.
+- The header shows one button named for the destination theme. Follow the system until the user picks a theme.
 - **Focus:** Focus indicators must stay visible and high contrast.
 
 ## Component Standards
 
 ### Setup and answer choices
 
-Use native radios for a single choice and checkboxes for multiple choices. Make the entire label tappable. Keep checked indicators and keyboard focus visible in both themes.
+An audience button goes directly to the next question. Use radio groups for intent and depth and checkboxes for multiple answers. Make the entire label tappable. Keep checked indicators and keyboard focus visible in both themes.
 
 ### Visibility Controls
 
@@ -51,7 +52,7 @@ Explain the difference between copying a link and switching to URL Mode. Follow 
 
 ### Artifact Canvas
 
-Use a 38rem reading column. Keep headings above the prose and the document on uninterrupted paper. Follow DESIGN.md for current type and spacing.
+Use the same letter layout for the sample, Preview, Send and recipient. Below 62rem of available width, stack section headings over prose in a column up to 41rem wide. With more room, align headings in the left margin and set the prose in the remaining 68% of a 63rem spread. Give the opening sentence a larger size. Keep that hierarchy when headings move above paragraphs in images and print.
 
 ## Clutter Rules
 

@@ -17,8 +17,12 @@ export function getStoredThemePreference(): ThemePreference {
 
     const legacyStored = window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
     if (isThemePreference(legacyStored)) {
-      window.localStorage.setItem(THEME_STORAGE_KEY, legacyStored);
-      window.localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, legacyStored);
+        window.localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
+      } catch {
+        // A readable preference still applies when storage is full.
+      }
       return legacyStored;
     }
 
