@@ -50,7 +50,7 @@ export default defineConfig(({ command }) => {
         workbox: {
           cleanupOutdatedCaches: true,
           globPatterns: [
-            'index.html', 'site.webmanifest', 'postbox.png', 'assets/*.{js,css}', 'fonts/*.woff2',
+            'index.html', 'site.webmanifest', 'postbox.png', 'assets/*.{js,css}', 'fonts/*.{woff2,otf,ttf}',
             'illustrations/{light,dark}/*.svg', 'favicon.svg', 'icons/icon-{192,512}.png',
           ],
           navigateFallback: '/index.html',

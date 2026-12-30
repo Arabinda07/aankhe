@@ -5,16 +5,19 @@
 
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { ManualViewMode } from "../lib/visibilityPolicy";
+import type { ComposedManual } from "../lib/schemaTypes";
 
 export function useArtifactExport(
   artifactRef: RefObject<HTMLElement | null>,
   mode: string,
   sharedUrl: string,
-  exportMode: ManualViewMode
+  exportMode: ManualViewMode,
+  manual: ComposedManual
 ) {
   const exporting = useRef(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [exportError, setExportError] = useState(false);
+  const [exportError, setExportError] = useState<"image" | "PDF" | null>(null);
+  const [savingPDF, setSavingPDF] = useState(false);
   const [copy, setCopy] = useState<{ text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
@@ -23,12 +26,36 @@ export function useArtifactExport(
     return () => window.clearTimeout(timer);
   }, [copy]);
 
+  const exportAsPDF = async () => {
+    const source = artifactRef.current;
+    if (!source || exporting.current) return;
+    exporting.current = true;
+    setSavingPDF(true);
+    setExportError(null);
+    try {
+      const { createPDF } = await import("../lib/createPDF");
+      const blob = await createPDF(manual);
+      if (source !== artifactRef.current) return;
+      const link = document.createElement("a");
+      link.download = `parichay-${manual.artifactFormat}-intro-${mode}.pdf`;
+      const url = URL.createObjectURL(blob);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      link.href = url;
+      link.click();
+    } catch {
+      setExportError("PDF");
+    } finally {
+      exporting.current = false;
+      setSavingPDF(false);
+    }
+  };
+
   const exportAsImage = async () => {
     const source = artifactRef.current;
     if (!source || exporting.current) return;
     exporting.current = true;
     setIsExporting(true);
-    setExportError(false);
+    setExportError(null);
     const frame = document.createElement("div");
     try {
       // Keep the on-screen scroll position and freeze exactly the approved copy.
@@ -53,7 +80,7 @@ export function useArtifactExport(
       link.href = dataUrl;
       link.click();
     } catch {
-      setExportError(true);
+      setExportError("image");
     } finally {
       frame.remove();
       exporting.current = false;
@@ -74,6 +101,8 @@ export function useArtifactExport(
   const currentCopy = sharedUrl && copy?.text.endsWith(sharedUrl) ? copy : null;
   return {
     isExporting,
+    savingPDF,
+    exportAsPDF,
     copied: copy?.ok === true && copy.text === sharedUrl,
     copiedMessage: currentCopy?.ok ? currentCopy.text : "",
     failedCopy: currentCopy && !currentCopy.ok ? currentCopy.text : "",

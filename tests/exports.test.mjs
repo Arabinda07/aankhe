@@ -75,6 +75,7 @@ async function printPDF(page, format, name) {
 function checkPDF(path, format, openings) {
   const text = execFileSync("pdftotext", ["-enc", "UTF-8", path, "-"], { encoding: "utf8", windowsHide: true });
   checkContent(text, format);
+  if (path.endsWith("-download.pdf")) assert.doesNotMatch(text, /https?:|localhost|\d+:\d{2}/i);
   const pages = text.trim().split("\f");
   assert.ok(pages.some(page => /NoteOnlyMarkx{180}EndMark/.test(page.replace(/\s/g, ""))),
     "Keep the short standalone note together");
@@ -136,7 +137,7 @@ async function savePNG(page, button, format, name) {
   return result.digest;
 }
 
-test("print and image outputs use only the selected format on desktop and mobile", async t => {
+test("PDF, print and image outputs use only the selected format on desktop and mobile", async t => {
   mkdirSync("coverage/exports", { recursive: true });
   const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
   t.after(() => server.close());
@@ -175,6 +176,12 @@ test("print and image outputs use only the selected format on desktop and mobile
         });
         const button = name => page.getByRole("button", { name, exact: true });
         await page.goto(url);
+        if (label === "chromium-390-dark") {
+          await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+          await page.reload();
+          assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller));
+          await page.context().setOffline(true);
+        }
         await page.locator('input[type="file"]').setInputFiles({
           name: "sample.json", mimeType: "application/json",
           buffer: Buffer.from(JSON.stringify({ schema: "parichay.manual.v1", state: draft })),
@@ -194,13 +201,46 @@ test("print and image outputs use only the selected format on desktop and mobile
           const isPrivate = format === "private";
           const image = button(isPrivate ? "Save private image" : "Save image");
           await image.waitFor();
+          const pdf = button(isPrivate ? "Download private PDF" : "Download PDF");
+          assert.ok(await pdf.isVisible(), "Dedicated PDF action");
+          if (label === "chromium-390-light" && isPrivate) {
+            await page.evaluate(() => {
+              const fetch = window.fetch;
+              window.fetch = (...args) => {
+                if (!String(args[0]).endsWith("Geist.ttf")) return fetch(...args);
+                window.fetch = fetch;
+                return Promise.reject(new Error("Missing font"));
+              };
+            });
+            await pdf.click();
+            await page.getByText(/Couldn’t save the PDF/).waitFor();
+            assert.ok(await pdf.isEnabled());
+          }
+          const before = await page.evaluate(() => window.printCount);
+          const [download] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), pdf.click()]);
+          assert.equal(await page.evaluate(() => window.printCount), before);
+          assert.equal(download.suggestedFilename(), `parichay-${format}-intro-talk.pdf`);
+          const path = `coverage/exports/${name}-download.pdf`;
+          await download.saveAs(path);
+          const bytes = readFileSync(path, "latin1");
+          assert.match(bytes, /\/FontFile2\b/);
+          assert.match(bytes, /\/FontFile3\b/);
+          const openings = await page.locator("[data-print-root] section").evaluateAll(nodes =>
+            nodes.map(node => (node.firstElementChild.textContent + node.querySelector(".type-artifact-prose").textContent.slice(0, 24)).replace(/\s/g, "")));
+          checkPDF(path, format, openings);
+          if (isPrivate && width === 390) {
+            // Text extraction alone also accepts paper-colored continuation lines.
+            const pixels = execFileSync("pdftoppm", ["-gray", "-f", "2", "-l", "2", "-scale-to", "430", path]);
+            assert.ok(pixels.subarray(10000, 90000).filter(value => value < 180).length > 1000,
+              "Long private note must remain visible on page two");
+          }
           if (isPrivate) {
             assert.equal(await button(/Copy link|QR code|message|Turn on URL Mode/i).count(), 0);
             assert.ok(await page.getByText(/Keep this file on your device/).isVisible());
           }
           if (engine === "chromium") {
             const count = await page.evaluate(() => window.printCount);
-            await button(isPrivate ? "Print private copy" : "Print or save PDF").click();
+            await button(isPrivate ? "Print private copy" : "Print").click();
             assert.equal(await page.evaluate(() => window.printCount), count + 1);
           }
           await printPDF(page, format, name);
@@ -210,7 +250,7 @@ test("print and image outputs use only the selected format on desktop and mobile
           compositions.set(key, pixels);
           if (format !== "full") await button(mobile ? "Back to Review" : "Review sharing").click();
         }
-        assert.equal(downloads, 3);
+        assert.equal(downloads, 6);
         assert.equal(await page.evaluate(() => window.violation), undefined);
         assert.deepEqual(errors, []);
       });

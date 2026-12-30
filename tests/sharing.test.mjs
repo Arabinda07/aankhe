@@ -321,13 +321,13 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
     await page.setViewportSize({ width, height: 844 });
     await fits(page);
     const body = await prose.boundingBox();
-    const print = await button(page, "Print or save PDF").boundingBox();
+    const print = await button(page, "Print").boundingBox();
     assert.ok(print.y + print.height <= body.y, "Delivery actions precede the document");
     assert.ok(Math.abs(body.x - preview.x) < 1 && Math.abs(body.width - preview.width) < 1);
-    for (const name of ["Print or save PDF", "Show QR code", "Add a message", "URL Mode"]) {
+    for (const name of ["Print", "Show QR code", "Add a message", "URL Mode"]) {
       assert.ok(await button(page, name).isVisible(), name);
     }
-    for (const name of ["Copy link", "Save image", "Print or save PDF"]) {
+    for (const name of ["Copy link", "Save image", "Download PDF", "Print"]) {
       assert.equal(await button(page, name).count(), 1, name);
     }
     if (width === 390) assert.equal((await button(page, "Save image").boundingBox()).y, print.y);
@@ -340,7 +340,7 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
   await page.evaluate(() => HTMLCanvasElement.prototype.toDataURL = () => "data:,");
   await click(page, "Save image");
   await page.getByText(/Couldn’t save the image/).waitFor();
-  assert.ok(await button(page, "Print or save PDF").isEnabled());
+  assert.ok(await button(page, "Print").isEnabled());
   await click(page, "Copy link");
   const link = await page.evaluate(() => window.copied);
   assert.deepEqual(Object.values(raw(link).answers), ["marker01","marker02","marker03","marker07","marker12"]);

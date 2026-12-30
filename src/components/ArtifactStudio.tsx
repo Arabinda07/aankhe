@@ -40,6 +40,8 @@ export function ArtifactStudio({ manual: workspace, onBackToAnswers, onExit }: A
   const urlMode = workspace.storageMode === "url";
   const {
     isExporting,
+    savingPDF,
+    exportAsPDF,
     copied,
     copiedMessage,
     failedCopy,
@@ -48,7 +50,7 @@ export function ArtifactStudio({ manual: workspace, onBackToAnswers, onExit }: A
     printManual,
     copyLink,
     copyMessage,
-  } = useArtifactExport(artifactRef, workspace.mode, policy.sharedUrl, policy.exportMode);
+  } = useArtifactExport(artifactRef, workspace.mode, policy.sharedUrl, policy.exportMode, policy.manual);
 
   const step = useRef<HTMLHeadingElement>(null);
   function focusStep() {
@@ -76,7 +78,7 @@ export function ArtifactStudio({ manual: workspace, onBackToAnswers, onExit }: A
       <div aria-live="polite" className="sr-only">
         {copied ? "Link copied to clipboard" : ""}
         {copiedMessage && !copied ? "Message and link copied to clipboard" : ""}
-        {isExporting ? "Exporting image..." : ""}
+        {savingPDF ? "Preparing PDF..." : isExporting ? "Exporting image..." : ""}
       </div>
       <nav aria-label="Intro review steps" className="studio-nav type-ui-label">
         {activeTab === "review" && (
@@ -144,6 +146,8 @@ export function ArtifactStudio({ manual: workspace, onBackToAnswers, onExit }: A
             {policy.manual.sections.length > 0 && (
               <ExportControls
                 isExporting={isExporting}
+                savingPDF={savingPDF}
+                onExportPDF={exportAsPDF}
                 exportError={exportError}
                 viewMode={policy.exportMode}
                 onExportImage={exportAsImage}
