@@ -37,7 +37,7 @@ const questions = [
   ["Do I need to answer every question?", "No. Skip any question. To come back after closing the tab, download a draft backup first."],
   ["Can I write an intro for work or someone close?", "Yes. Choose who will read it. A work intro might cover feedback and meetings. For a friend, you might describe what helps when you’re upset."],
   ["Is this a personality test?", "No. Parichay uses your answers to write your intro. It doesn’t score or diagnose you."],
-  ["Can I change my mind about sharing?", "You can change which answers to include in Review sharing. If you’ve already sent a link, anyone with it can still read that version."],
+  ["Can I change my mind about sharing?", "Select “Change what’s included” above your finished introduction. If you’ve already sent a link, anyone with it can still read that version."],
 ];
 
 export function HowItWorksPage() {
@@ -53,7 +53,7 @@ export function HowItWorksPage() {
         <ol className="list-decimal space-y-2 pl-5">
           <li>Choose who the intro is for.</li>
           <li>Answer three questions.</li>
-          <li>Preview your intro and send it, or write more.</li>
+          <li>Download a PDF, save a poster or share your intro. You can also keep writing.</li>
         </ol>
       </section>
 

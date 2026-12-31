@@ -6,39 +6,10 @@
 import { type ReactNode, useState } from "react";
 import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import type { ManualWorkspace } from "../../lib/manualWorkspace";
-import type { ManualViewMode } from "../../lib/visibilityPolicy";
 import { toggleExcludedSection, type ArtifactStudioPolicy } from "../../lib/artifactStudioPolicy";
 import { choiceClassName, indicatorClassName } from "../inputs/shared";
 import { SoftButton } from "../SoftButton";
 import { AnswerReview } from "./AnswerReview";
-import { DraftBackupControls } from "../DraftBackupControls";
-
-export function PreviewModeToggle({
-  viewMode,
-  onViewModeChange,
-}: {
-  viewMode: ManualViewMode;
-  onViewModeChange: (viewMode: ManualViewMode) => void;
-}) {
-  return (
-    <div>
-      <div role="radiogroup" aria-label="Preview mode" className="flex flex-wrap gap-x-6">
-        {(["included", "private"] as const).map(value => (
-          <label key={value} className="type-ui-label flex min-h-11 cursor-pointer items-center gap-2 has-[:checked]:text-parichay-accent">
-            <input type="radio" name="preview-mode" className={indicatorClassName}
-              checked={viewMode === value} onChange={() => onViewModeChange(value)} />
-            {value === "included" ? "Shared view" : "Private view"}
-          </label>
-        ))}
-      </div>
-      <p className="type-caption text-parichay-muted" role="status">
-        {viewMode === "included"
-          ? "Only included answers appear here. Switching views keeps your export format."
-          : "A lock marks private answers. Switching views keeps your export format."}
-      </p>
-    </div>
-  );
-}
 
 export function Disclosure({ label, detail, children, id, disabled }: { disabled?: boolean; label: string; detail?: string; children: ReactNode; id?: string }) {
   const [open, setOpen] = useState(false);
@@ -98,35 +69,32 @@ export function VisibilityControls({ workspace, policy, onContinue }: { workspac
                 : "This version is empty. Select a section with answers or change which answers you include."}
             </p>
           ) : policy.exportMode === "included" && !policy.sharedUrl && (
-            <p className="type-caption text-parichay-sandal">This version is too long for a link. Choose fewer sections or save an image or PDF.</p>
+            <p className="type-caption text-parichay-sandal">This version is too long for a link. Choose fewer sections or save a poster or PDF.</p>
           )}
         </div>
 
-        {manual.sections.length > 0 && (
-          <SoftButton forward onClick={onContinue}>
-            {policy.exportMode === "private" ? "Save private copy" : "More ways to share or save"}
-          </SoftButton>
-        )}
+        <SoftButton forward onClick={onContinue}>Done</SoftButton>
       </div>
       <div>
         <Disclosure id="answer-review-trigger" label="Review individual answers" detail={String(manual.answeredCount)}>
           <AnswerReview workspace={workspace} />
         </Disclosure>
         <Disclosure label="Sections" detail={selected.length + " of " + config.sections.length}>
+          {format.id === "summary" && (
+            <p className="type-caption text-parichay-muted">Choose up to three highlights by clearing the sections you want to leave out. The same selection applies to the full intro.</p>
+          )}
           {config.sections.map(section => (
             <label key={section.id} className={choiceClassName}>
               <input type="checkbox" className={indicatorClassName} checked={!isSectionExcluded(section.id)}
                 onChange={() => workspace.updateExcludedSections(toggleExcludedSection(excludedSections, section.id))} />
-              {section.title}
+              <span>{section.title}
+                {format.id === "summary" && manual.sections.some(item => item.id === section.id) && (
+                  <span className="type-caption block text-parichay-accent">In this summary</span>
+                )}
+              </span>
             </label>
           ))}
         </Disclosure>
-        {workspace.exportDraftJson && workspace.importDraftJson && (
-          <Disclosure label="Draft backup">
-            <DraftBackupControls compact mode={workspace.mode}
-              onExportJson={workspace.exportDraftJson} onImportJson={workspace.importDraftJson} />
-          </Disclosure>
-        )}
       </div>
     </div>
   );

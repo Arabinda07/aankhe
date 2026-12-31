@@ -11,19 +11,14 @@ import { Disclosure } from "./VisibilityControls";
 import { QRCodeSVG } from "qrcode.react";
 import { ModeId } from "../../lib/schemaTypes";
 import { getURLSizeCategory } from "../../lib/urlSize";
-import { canNativeShare, whatsappShareUrl } from "../../lib/shareActions";
+import { shareMessageForMode } from "../../lib/shareActions";
 import { SoftButton } from "../SoftButton";
 
 interface ShareControlsProps {
   mode?: ModeId;
   sharedUrl: string;
-
   copiedMessage: string;
-  failedCopy: string;
-
   onCopyMessage: (message: string) => void;
-  onNativeShare?: () => void;
-  nativeShareAvailable?: boolean;
 }
 
 interface MessageOpener {
@@ -38,7 +33,7 @@ function getMessageOpeners(mode: ModeId = "me"): MessageOpener[] {
       {
         id: "practical",
         label: "Practical",
-        text: "Here’s a note about working with me.",
+        text: shareMessageForMode(mode),
       },
       {
         id: "kickoff",
@@ -58,7 +53,7 @@ function getMessageOpeners(mode: ModeId = "me"): MessageOpener[] {
       {
         id: "gentle",
         label: "Gentle start",
-        text: "I wrote this down so I could say it more clearly.",
+        text: shareMessageForMode(mode),
       },
       {
         id: "clear",
@@ -78,7 +73,7 @@ function getMessageOpeners(mode: ModeId = "me"): MessageOpener[] {
       {
         id: "shared",
         label: "For both of us",
-        text: "I wrote this for us. I’d like to know how you see it too.",
+        text: shareMessageForMode(mode),
       },
       {
         id: "warm",
@@ -97,7 +92,7 @@ function getMessageOpeners(mode: ModeId = "me"): MessageOpener[] {
     {
       id: "easy",
       label: "Easy to send",
-      text: "This was easier to write than to say.",
+      text: shareMessageForMode(mode),
     },
     {
       id: "warm",
@@ -120,13 +115,8 @@ function getMessageOpeners(mode: ModeId = "me"): MessageOpener[] {
 export function ShareControls({
   mode = "me",
   sharedUrl,
-
   copiedMessage,
-  failedCopy,
-
   onCopyMessage,
-  onNativeShare,
-  nativeShareAvailable = canNativeShare(),
 }: ShareControlsProps) {
   const openers = useMemo(() => getMessageOpeners(mode), [mode]);
   const [selectedOpenerId, setSelectedOpenerId] = useState<string>(openers[0]?.id || "warm");
@@ -135,24 +125,11 @@ export function ShareControls({
   const message = `${activeOpener.text}\n${sharedUrl}`;
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        {nativeShareAvailable && onNativeShare && (
-          <SoftButton onClick={onNativeShare}>Share</SoftButton>
-        )}
-        <a
-          href={whatsappShareUrl(mode, sharedUrl)}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="type-ui-label inline-flex min-h-11 items-center text-parichay-accent hover:text-parichay-text"
-        >
-          WhatsApp
-        </a>
-      </div>
       {size !== "safe" && (
         <div className="type-caption flex gap-3 text-parichay-danger">
           <WarningCircle size={20} className="shrink-0 text-parichay-danger" aria-hidden="true" />
           <p>
-            {size === "excessive" ? "This link is too long for a QR code." : "Some apps may cut off this link."} You can save an image or PDF instead.
+            {size === "excessive" ? "This link is too long for a QR code." : "Some apps may cut off this link."} You can save a poster or PDF instead.
           </p>
         </div>
       )}
@@ -205,19 +182,6 @@ export function ShareControls({
           )}
         </SoftButton>
       </Disclosure>
-      {failedCopy && (
-        <label className="type-caption block space-y-2 text-parichay-danger">
-          <span role="alert">Copy failed. Select the text below and copy it manually.</span>
-          <textarea
-            autoFocus
-            readOnly
-            value={failedCopy}
-            rows={4}
-            onFocus={(event) => event.target.select()}
-            className="block w-full rounded-sm border border-parichay-border p-2 font-mono text-parichay-text"
-          />
-        </label>
-      )}
     </>
   );
 }

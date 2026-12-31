@@ -7,6 +7,7 @@ import { getOptionValue, PROTOCOL_MANIFEST } from "./protocolManifest.ts";
 import { SAMPLE_STATES_BY_MODE } from "./sampleState.ts";
 import type { ManualState } from "./schemaTypes.ts";
 import { clearStateFromHash, decodeState, encodeState, generateSharedUrl, writeStateToHash } from "./stateCompression.ts";
+import { createShareSafeState } from "./visibilityPolicy.ts";
 
 const ids = ["T_M_01", "T_M_02", "T_M_03", "T_M_07", "T_M_12"];
 const onboarding = { recipient: "two people", misunderstanding: "topic marker", depth: "manual" } as const;
@@ -57,27 +58,27 @@ test("raw link, synced address, preview and reopened editor expose exactly the s
     assert.equal(location.hash, link.hash);
     // Do not rely on the reader's second privacy filter to catch encoder leaks.
     const encoded = link.hash.slice(3);
-    const raw = JSON.parse(LZString.decompressFromEncodedURIComponent(encoded));
-    assert.deepEqual(raw, {
-      mode: "talk", storageMode: "memory", updatedAt: state.updatedAt, tone: state.tone,
-      onboarding: format === "full" ? onboarding : { ...onboarding, misunderstanding: "" },
-      artifactFormat: format,
-      answers: Object.fromEntries(allowed.filter(id => id in state.answers).map(id => [id, state.answers[id]])),
-      answerNotes: Object.fromEntries(allowed.map(id => [id, state.answerNotes![id]])),
-      visibilityByQuestion: Object.fromEntries(allowed.map(id => [id, "share"])),
-    });
+    assert.ok(encoded.startsWith("~1."));
+    const raw = JSON.parse(LZString.decompressFromEncodedURIComponent(encoded.slice(3)));
+    assert.deepEqual(raw, [
+      "talk", state.updatedAt, allowed.map(id => [id, state.answers[id] ?? null, state.answerNotes![id]]),
+      format === "summary" ? 1 : 0, state.tone ?? null,
+      [onboarding.depth, onboarding.recipient, format === "full" ? onboarding.misunderstanding : ""],
+    ]);
+    const answers = Object.fromEntries(allowed.filter(id => id in state.answers).map(id => [id, state.answers[id]]));
+    const notes = Object.fromEntries(allowed.map(id => [id, state.answerNotes![id]]));
     const preview = composeManual(state, { viewMode: "included" });
     assert.equal(preview.shareableCount, allowed.length);
     const prose = preview.sections.flatMap(section => section.details.map(d => d.text)).join("\n");
-    for (const value of Object.values(raw.answers)) assert.ok(prose.includes(String(value)));
-    for (const note of Object.values(raw.answerNotes)) assert.ok(prose.includes(String(note)));
+    for (const value of Object.values(answers)) assert.ok(prose.includes(String(value)));
+    for (const note of Object.values(notes)) assert.ok(prose.includes(String(note)));
     const reader = decodeState(encoded);
     assert.ok(reader);
     assert.deepEqual(composeManual(reader).sections, preview.sections);
     assert.deepEqual(composeManual(reader).recognitionSummaries, preview.recognitionSummaries);
     const edited = parseManualStateBackup(serializeManualStateBackup({ ...reader, artifactFormat: "full" })).state;
-    assert.deepEqual(edited?.answers, raw.answers);
-    assert.deepEqual(edited?.answerNotes, raw.answerNotes);
+    assert.deepEqual(edited?.answers, answers);
+    assert.deepEqual(edited?.answerNotes, notes);
     clearStateFromHash();
     assert.equal(location.href, "https://parichay.test/manual/talk?keep=1");
   }
@@ -111,7 +112,35 @@ test("old links and v1 backups accept all input types and paired-choice labels",
     const reader = decodeState(oldLink);
     assert.equal(reader?.storageMode, "memory");
     assert.deepEqual(reader?.answers, legacy.answers);
+    assert.deepEqual(decodeState(encodeState(legacy)), reader);
   }
+});
+
+test("new share links are at least 20% shorter for all four samples", () => {
+  for (const sample of Object.values(SAMPLE_STATES_BY_MODE)) {
+    const oldLink = LZString.compressToEncodedURIComponent(JSON.stringify(createShareSafeState(sample)));
+    const newLink = encodeState(sample);
+    assert.ok(newLink.length <= oldLink.length * 0.8, `${sample.mode}: ${oldLink.length} → ${newLink.length}`);
+    assert.deepEqual(decodeState(newLink), decodeState(oldLink));
+  }
+});
+
+test("compact links reject invalid response rows, values, and metadata", () => {
+  for (const rows of [
+    {},
+    [["T_M_01", "one"], ["T_M_01", "two"]],
+    [["__proto__", "unknown"]],
+    [["T_M_01", null]],
+    [["T_M_01", 3]],
+    [["T_M_01", "answer", null]],
+    [["T_M_01", "answer", "note", "unknown field"]],
+  ]) {
+    const compact = LZString.compressToEncodedURIComponent(JSON.stringify(["talk", draft.updatedAt, rows, 0, null, null]));
+    assert.equal(decodeState("~1." + compact), null);
+  }
+  const compact = encodeState(draft).slice(3);
+  assert.equal(decodeState("~2." + compact), null);
+  assert.equal(decodeState(compact), null);
 });
 
 test("legacy empty values are pruned without losing a private note or a note-only response", () => {
@@ -171,16 +200,18 @@ test("links and backups both reject invalid maps, ids, question values and metad
 });
 
 test("mutated links either fail closed or produce stable, renderable public drafts", () => {
-  const link = LZString.compressToEncodedURIComponent(JSON.stringify(draft));
-  for (let i = 0; i < link.length; i += 7) {
-    const replacement = link[i] === "A" ? "B" : "A";
-    for (const mutation of [link.slice(0, i), link.slice(0, i) + replacement + link.slice(i + 1)]) {
-      const state = decodeState(mutation);
-      if (!state) continue;
-      assert.equal(state.storageMode, "memory");
-      assert.ok(Object.values(state.visibilityByQuestion).every(value => value === "share"));
-      assert.deepEqual(decodeState(encodeState(state)), state);
-      assert.equal(composeManual(state).privateCount, 0);
+  const legacy = LZString.compressToEncodedURIComponent(JSON.stringify(draft));
+  for (const link of [legacy, encodeState(draft)]) {
+    for (let i = 0; i < link.length; i += 7) {
+      const replacement = link[i] === "A" ? "B" : "A";
+      for (const mutation of [link.slice(0, i), link.slice(0, i) + replacement + link.slice(i + 1)]) {
+        const state = decodeState(mutation);
+        if (!state) continue;
+        assert.equal(state.storageMode, "memory");
+        assert.ok(Object.values(state.visibilityByQuestion).every(value => value === "share"));
+        assert.deepEqual(decodeState(encodeState(state)), state);
+        assert.equal(composeManual(state).privateCount, 0);
+      }
     }
   }
 });

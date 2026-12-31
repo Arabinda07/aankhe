@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 /// <reference types="vite-plugin-pwa/vanillajs" />
 
+import { MANUAL_PATH_PREFIX } from "./routes";
+
 let registrationScheduled = false;
 
 export function scheduleServiceWorkerRegistration(onUpdate: (refresh: (() => void) | null) => void) {
@@ -33,12 +35,13 @@ export function scheduleServiceWorkerRegistration(onUpdate: (refresh: (() => voi
                 onUpdate(null);
                 if (registration.waiting !== worker) return;
                 accepted = worker;
-                void update();
+                void update().catch(onRegisterError);
               });
             },
             onNeedReload: () => {
               // An update accepted in another tab must not discard this draft.
-              if (accepted && navigator.serviceWorker.controller === accepted) window.location.reload();
+              if (accepted && navigator.serviceWorker.controller === accepted &&
+                !window.location.pathname.startsWith(MANUAL_PATH_PREFIX)) window.location.reload();
             },
           });
         }).catch(onRegisterError);

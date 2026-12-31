@@ -2,6 +2,7 @@ import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { House } from "@phosphor-icons/react/dist/csr/House";
 import { Info } from "@phosphor-icons/react/dist/csr/Info";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
+import { ArrowClockwise } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 import { ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 import type React from "react";
 import { lazy, Suspense, useState } from "react";
@@ -20,9 +21,10 @@ interface MobileHeaderMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   restoreFocus: () => void;
+  onRestart: (() => void) | null;
 }
 
-export function MobileHeaderMenu({ open, onOpenChange, restoreFocus }: MobileHeaderMenuProps) {
+export function MobileHeaderMenu({ open, onOpenChange, restoreFocus, onRestart }: MobileHeaderMenuProps) {
   const home = useLocation().pathname === HOME_PATH;
   const { isStandalone } = useInstallPrompt();
   const [isInstallSheetOpen, setIsInstallSheetOpen] = useState(false);
@@ -54,6 +56,14 @@ export function MobileHeaderMenu({ open, onOpenChange, restoreFocus }: MobileHea
             {!home && <MenuLink to="/#onboarding" label="Create your intro" icon={<Plus size={20} aria-hidden="true" />} onClick={closeMenu} />}
           </nav>
 
+          {onRestart && (
+            <button type="button" onClick={() => { closeMenu(); onRestart(); }}
+              className="type-ui-label inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md px-1 text-parichay-text transition-colors hover:bg-parichay-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+            >
+              <ArrowClockwise size={20} aria-hidden="true" />
+              Restart to update
+            </button>
+          )}
           {!isStandalone && (
             <button
               type="button"

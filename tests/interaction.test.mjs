@@ -276,23 +276,22 @@ test("setup through Send fits narrow and wide layouts, including a bottom inset"
   await fit(page, "Preview");
   await button(page, "Change what’s included").last().click();
   await fit(page, "Review");
-  await button(page, "More ways to share or save").click();
-  await button(page, "Copy link").waitFor();
+  await button(page, "Done").click();
+  await button(page, "Download PDF").waitFor();
   assert.equal(await page.evaluate(() => window.scrollY), 0, "Send should open at the top");
   await fit(page, "Send");
   await page.setViewportSize({ width: 320, height: 420 });
   await page.evaluate(() => document.documentElement.style.setProperty("--safe-area-bottom", "34px"));
-  const returnAction = button(page, "Back to sharing");
-  await returnAction.waitFor();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const bounds = await returnAction.boundingBox();
+  const dock = page.locator(".document-dock");
+  await dock.waitFor();
+  const bounds = await dock.getByRole("button", { name: "PDF" }).boundingBox();
   assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 420 - 34);
-  await returnAction.tap();
-  assert.equal(await page.evaluate(() => window.scrollY), 0);
-  const back = button(page, "Back to Review");
-  await back.scrollIntoViewIfNeeded();
-  await back.tap();
-  await button(page, "More ways to share or save").waitFor();
+  await dock.getByRole("button", { name: "Share" }).tap();
+  await button(page, "Copy link").waitFor();
+  await button(page, "Close").tap();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await dock.waitFor({ state: "hidden" });
 });
 
 test("keyboard focus stays in dialogs and returns to the menu trigger after installation help", async t => {

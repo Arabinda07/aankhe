@@ -80,7 +80,7 @@ test("mobile theme, early install event and fallback work with blocked storage",
   assert.equal(await button(page, "Install Parichay").count(), 0);
 });
 
-test("one deferred worker, offline deep route and PNG, update with an unsaved second tab", async (t) => {
+test("offline poster, quiet restart and draft preservation across tabs", async (t) => {
   const context = await browser.newContext({ reducedMotion: "reduce", colorScheme: "light" });
   t.after(() => context.close());
   const errors = [];
@@ -105,6 +105,7 @@ test("one deferred worker, offline deep route and PNG, update with an unsaved se
   assert.match(response.headers()["content-security-policy"], /connect-src 'self'/);
   await home.evaluate(async () => { await navigator.serviceWorker.ready; });
   assert.deepEqual(await home.evaluate(() => window.registrations), [["complete", "true"]]);
+  assert.equal(await home.getByText("Update available.", { exact: true }).count(), 0);
   await home.reload();
   await home.waitForFunction(() => navigator.serviceWorker.controller && window.registrations.length);
   assert.deepEqual(await home.evaluate(() => window.registrations), [["complete", "true"]]);
@@ -117,18 +118,19 @@ test("one deferred worker, offline deep route and PNG, update with an unsaved se
   await draft.getByRole("status").filter({ hasText: /offline/i }).waitFor();
   const marker = "Łukasz and Šárka";
   await answer.fill(marker);
+  const draftStart = await draft.evaluate(() => performance.timeOrigin);
   const faces = await draft.evaluate(async (sample) => {
     const fonts = ['16px "Source Serif 4"', 'italic 16px "Source Serif 4"', '16px Geist', 'italic 16px Geist', 'italic 16px "Geist Mono"', '16px "Geist Mono"'];
     return Promise.all(fonts.map(async (font) => (await document.fonts.load(font, sample))[0]?.status));
   }, marker);
   assert.deepEqual(faces, Array(6).fill("loaded"));
   await button(draft, "Preview intro").click();
-  await button(draft, "Change what’s included").first().click();
-  await button(draft, "More ways to share or save").click();
+  await button(draft, "Save poster").click();
   const download = draft.waitForEvent("download");
-  await button(draft, "Save image").click();
+  await button(draft, "Download poster").first().click();
   const png = await readFile(await (await download).path());
   assert.equal(png.toString("ascii", 1, 4), "PNG");
+  await button(draft, "Close").click();
   await button(draft, "Back to answers").click();
   await answer.waitFor();
   await context.setOffline(false);
@@ -138,24 +140,24 @@ test("one deferred worker, offline deep route and PNG, update with an unsaved se
   const otherStart = await other.evaluate(() => performance.timeOrigin);
   update = true;
   await home.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
-  await button(other, "Refresh").waitFor();
-  await button(draft, "Later").waitFor();
-  assert.equal(await button(draft, "Refresh").count(), 0);
-  assert.match(await draft.getByRole("status").filter({ hasText: /Update available/ }).innerText(), /backup/);
-  await button(draft, "Later").click();
-  await button(draft, "Later").waitFor({ state: "hidden" });
-  // Reopening a controlled page must still let it accept an already waiting update.
+  await other.waitForFunction(async () => (await navigator.serviceWorker.ready).waiting?.state === "installed");
+  await button(other, "Open menu").waitFor({ timeout: 5000 });
+  assert.equal(await other.getByText("Update available.", { exact: true }).count(), 0);
+  assert.equal(await button(other, "Restart to update").count(), 0);
+  assert.equal(await draft.getByText("Update available.", { exact: true }).count(), 0);
+  assert.equal(await button(draft, "Restart to update").count(), 0);
+  // A waiting update stays out of the page even after reopening.
   await home.reload();
-  await button(home, "Refresh").waitFor({ timeout: 5000 });
-  await Promise.all([home.waitForEvent("load"), button(home, "Refresh").click()]);
+  await button(home, "Open menu").click({ timeout: 5000 });
+  assert.equal(await home.getByText("Update available.", { exact: true }).count(), 0);
+  await Promise.all([home.waitForEvent("load"), button(home, "Restart to update").click()]);
   await home.locator("#onboarding").waitFor();
   await home.waitForFunction(() => window.registrations.length);
   assert.equal(await home.evaluate(async () => (await navigator.serviceWorker.ready).waiting), null);
-  assert.equal(await button(home, "Refresh").count(), 0);
-  await button(other, "Refresh").waitFor({ state: "hidden", timeout: 3000 });
+  assert.equal(await button(home, "Restart to update").count(), 0);
+  await button(other, "Open menu").waitFor({ state: "hidden", timeout: 3000 });
   assert.equal(await other.evaluate(() => performance.timeOrigin), otherStart);
-  assert.equal(await button(other, "Later").count(), 0);
-  assert.equal(await button(draft, "Later").count(), 0);
+  assert.equal(await draft.evaluate(() => performance.timeOrigin), draftStart);
   assert.equal(await answer.inputValue(), marker);
   assert.deepEqual(errors, []);
 });

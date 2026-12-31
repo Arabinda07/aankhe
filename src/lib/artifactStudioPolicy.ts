@@ -31,7 +31,7 @@ export interface ArtifactStudioPolicy {
 export const ARTIFACT_FORMAT_OPTIONS: readonly ArtifactFormatOption[] = [
   { id: "full", label: "Full intro", description: "All included answers in the sections you selected." },
   { id: "summary", label: "Summary intro", description: "The first three selected sections that have included answers." },
-  { id: "private", label: "Private copy", description: "Save an image or PDF with included and private answers from selected sections. Omitted answers stay out." },
+  { id: "private", label: "Private copy", description: "Save a poster or PDF with included and private answers from selected sections. Omitted answers stay out." },
 ];
 
 export const ARTIFACT_TONE_OPTIONS: readonly ArtifactToneOption[] = [

@@ -11,7 +11,7 @@ import { useQuestionController } from '../hooks/useQuestionController';
 import { QuestionStep } from './QuestionStep';
 import { ManualPreview } from './ManualPreview';
 import { motion, useReducedMotion } from 'motion/react';
-import { BookOpenText } from '@phosphor-icons/react/dist/csr/BookOpenText';
+import { ExportControls } from "./artifact/ExportControls";
 import { PencilSimpleLine } from '@phosphor-icons/react/dist/csr/PencilSimpleLine';
 import { ArrowLineRight } from '@phosphor-icons/react/dist/csr/ArrowLineRight';
 import { createDefaultManualState, isSupportedManualMode } from "../lib/manualWorkspace";
@@ -165,6 +165,7 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
               <p className="type-caption text-parichay-muted">
                 You’re reading the answers the sender chose to share.
               </p>
+              <ExportControls manual={shared} />
               <nav aria-label="Shared intro actions" className="flex flex-wrap items-center gap-x-5">
                 <button
                   type="button"
@@ -173,13 +174,7 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
                 >
                   <PencilSimpleLine size={18} aria-hidden="true" />Edit a copy
                 </button>
-                <button
-                  type="button"
-                  className="type-ui-label inline-flex min-h-11 items-center gap-2 text-parichay-muted hover:text-parichay-accent"
-                  onClick={() => { clearAddress(); setView("artifact"); }}
-                >
-                  <BookOpenText size={18} aria-hidden="true" />Review &amp; export
-                </button>
+
                 <button type="button" className="type-ui-label min-h-11 text-parichay-accent" onClick={() => {
                   clearAddress();
                   navigate(manualModePath(manual.mode), {

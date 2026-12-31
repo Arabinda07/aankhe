@@ -7,7 +7,7 @@ import { preview } from "vite";
 import LZString from "lz-string";
 import { createDefaultManualState, serializeManualStateBackup } from "../src/lib/manualWorkspace.ts";
 import { encodeState } from "../src/lib/stateCompression.ts";
-import { SAMPLE_PERSONAL_STATE } from "../src/lib/sampleState.ts";
+import { SAMPLE_PERSONAL_STATE, SAMPLE_STATES_BY_MODE } from "../src/lib/sampleState.ts";
 
 const engine = process.env.PLAYWRIGHT_BROWSER ?? "chromium";
 let server, browser, baseURL;
@@ -60,14 +60,22 @@ function draft() {
 }
 
 function raw(url) {
-  assert.match(url, /#s=.+/);
-  return JSON.parse(LZString.decompressFromEncodedURIComponent(new URL(url).hash.slice(3)));
+  const hash = new URL(url).hash;
+  assert.match(hash, /^#s=~1\..+/);
+  const payload = JSON.parse(LZString.decompressFromEncodedURIComponent(hash.slice(6)));
+  const [, , responses, format] = payload;
+  return {
+    payload,
+    artifactFormat: format === 1 ? "summary" : "full",
+    answers: Object.fromEntries(responses.filter(([, answer]) => answer !== null)),
+    answerNotes: Object.fromEntries(responses.filter(row => row.length === 3).map(([id, , note]) => [id, note])),
+  };
 }
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" });
 const click = (page, name) => button(page, name).last().click();
 const format = (page, name) => page.getByRole("radio", { name }).click();
 const review = page => click(page, "Change what’s included");
-const send = page => click(page, "More ways to share or save");
+const send = async page => { await click(page, "Done"); await click(page, "Share"); };
 const input = page => page.locator("[aria-labelledby^=question-]:is(input,textarea)");
 const upload = (page, state) => page.locator("input[type=file]").setInputFiles({
   name: "test.json", mimeType: "application/json", buffer: Buffer.from(serializeManualStateBackup(state)),
@@ -88,7 +96,7 @@ async function fits(page) {
   assert.ok(full <= viewport, "Page width " + full + " exceeds " + viewport);
 }
 
-test("preview is independent of format and empty versions cannot advance", async t => {
+test("preview and print match the export format and empty versions cannot advance", async t => {
   const page = await open(t, "/manual/talk", 390);
   const state = draft();
   await upload(page, state);
@@ -96,8 +104,6 @@ test("preview is independent of format and empty versions cannot advance", async
   await click(page, "Preview");
   await button(page, "Change what’s included").first().waitFor();
   assert.equal(await button(page, "Change what’s included").count(), 1);
-  await format(page, /^Private view/);
-  assert.match(await page.locator("article:visible").innerText(), /note04/);
   assert.doesNotMatch(await page.locator("[data-print-root]").innerText(), /note04|note05/);
   await button(page, "Change what’s included").press("Enter");
   assert.ok(await page.getByRole("radio", { name: /^Full intro/ }).isChecked());
@@ -107,9 +113,10 @@ test("preview is independent of format and empty versions cannot advance", async
   assert.match(await summary.innerText(), /3 included.*1 private.*3 omitted/s);
   await format(page, /^Private copy/);
   assert.match(await summary.innerText(), /5 included.*1 private.*1 omitted/s);
-  await button(page, "Back to Preview").press("Enter");
-  await format(page, /^Shared view/);
-  assert.doesNotMatch(await page.locator("article:visible").innerText(), /note04|note05|note12/);
+  await click(page, "Done");
+  assert.match(await page.locator("[data-print-root]").innerText(), /note04/);
+  assert.doesNotMatch(await page.locator("[data-print-root]").innerText(), /note05/);
+  assert.equal(await button(page, "Share").count(), 0);
   await review(page);
   assert.ok(await page.getByRole("radio", { name: /^Private copy/ }).isChecked());
   await button(page, /Sections/).press("Enter");
@@ -118,12 +125,13 @@ test("preview is independent of format and empty versions cannot advance", async
   assert.equal(await button(page, "Save private copy").count(), 0);
   assert.match(await summary.innerText(), /0 included.*0 private.*7 omitted/s);
   await format(page, /^Full intro/);
-  assert.equal(await button(page, "More ways to share or save").count(), 0);
+  assert.equal(await button(page, "Download PDF").count(), 0);
   await page.evaluate(() => document.documentElement.style.fontSize = "200%");
   await page.setViewportSize({width: 320, height: 568});
   await fits(page);
   await sections.first().press("Space");
-  assert.ok(await button(page, "More ways to share or save").isEnabled());
+  await click(page, "Done");
+  assert.ok(await button(page, "Download PDF").isEnabled());
   await fits(page);
 });
 
@@ -137,12 +145,12 @@ test("a private-only draft requires Private copy and has no public delivery acti
   await review(page);
   for (const name of [/^Full intro/, /^Summary intro/]) {
     await format(page, name);
-    assert.equal(await button(page, "More ways to share or save").count(), 0);
+    assert.equal(await button(page, "Download PDF").count(), 0);
     assert.doesNotMatch(await page.locator("[data-print-root]").textContent(), /marker|note0/);
   }
   await format(page, /^Private copy/);
-  await click(page, "Save private copy");
-  await button(page, "Save private image").waitFor();
+  await click(page, "Done");
+  await button(page, "Save private full-length image").waitFor();
   assert.match(await page.locator("[data-print-root]").innerText(), /note04/);
   assert.equal(await button(page, /Copy link|QR code|message|URL Mode/i).count(), 0);
   assert.equal(new URL(page.url()).hash, "");
@@ -165,7 +173,7 @@ test("clearing the last answer restores focus and offers a way back", async t =>
   await field.fill("");
   await edit.press("Enter");
   assert.ok(await details.evaluate(el => el === document.activeElement));
-  assert.equal(await button(page, "More ways to share or save").count(), 0);
+  assert.equal(await button(page, "Download PDF").count(), 0);
   await button(page, "Back to answers").press("Enter");
   assert.equal(await input(page).inputValue(), "");
 });
@@ -203,8 +211,7 @@ test("the shared manual opens directly on readable prose with one set of actions
   await page.evaluate(() => document.documentElement.style.fontSize = "200%");
   await fits(page);
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
-  await click(page, "Review & export");
-  await button(page, "Back to answers").waitFor();
+  for (const name of ["Download PDF", "Save poster"]) assert.ok(await button(page, name).isVisible());
 });
 
 test("summary, exclusions, recipient edits, clipboard and immediate privacy changes", async t => {
@@ -246,19 +253,20 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   await page.getByText(/Copy failed. Select/).waitFor();
   assert.equal(await page.getByRole("textbox").inputValue(), url);
   assert.equal(page.url(), memory);
+  await click(page, "Close");
   await click(page, "URL Mode");
   await click(page, "Turn on URL Mode");
   assert.deepEqual(raw(page.url()), payload);
   assert.deepEqual(await page.evaluate(() => window.history.state), history);
-  await click(page, "Review sharing");
+  await review(page);
   await format(page, /^Private copy/);
   assert.equal(raw(page.url()).artifactFormat, "summary");
   assert.deepEqual(raw(page.url()).answers, payload.answers);
-  await click(page, "Save private copy");
+  await click(page, "Done");
   await button(page, "Turn off URL Mode").waitFor();
   assert.equal(await page.getByRole("textbox").count(), 0);
   assert.equal(await page.getByRole("alert").filter({ hasText: "Copy failed" }).count(), 0);
-  await click(page, "Review sharing");
+  await review(page);
   await format(page, /^Full intro/);
   await click(page, /Sections/);
   await page.getByRole("checkbox", { name: "How I see it" }).check();
@@ -280,6 +288,7 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   await click(page, "Copy link");
   assert.deepEqual(raw(await page.evaluate(() => window.copied)), raw(page.url()));
   assert.doesNotMatch(await page.locator("[data-print-root]").innerText(), /marker01|note01/);
+  await click(page, "Close");
   await click(page, "Turn off URL Mode");
   assert.equal(page.url(), memory);
   assert.deepEqual(await page.evaluate(() => window.history.state), history);
@@ -313,8 +322,8 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
   assert.ok(Math.abs(columns.get(944).width - columns.get(943).width) < 4);
   await page.setViewportSize({ width: 390, height: 844 });
   await review(page);
-  await send(page);
-  await button(page, "Save image").first().waitFor();
+  await click(page, "Done");
+  await button(page, "Save full-length image").first().waitFor();
   for (const [width, preview] of columns) {
     await page.setViewportSize({ width, height: 844 });
     await fits(page);
@@ -322,23 +331,21 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
     const print = await button(page, "Print").boundingBox();
     assert.ok(print.y + print.height <= body.y, "Delivery actions precede the document");
     assert.ok(Math.abs(body.x - preview.x) < 1 && Math.abs(body.width - preview.width) < 1);
-    for (const name of ["Print", "Show QR code", "Add a message", "URL Mode"]) {
+    for (const name of ["Print", "Save poster", "URL Mode"]) {
       assert.ok(await button(page, name).isVisible(), name);
     }
-    for (const name of ["Copy link", "Save image", "Download PDF", "Print"]) {
+    for (const name of ["Share", "Save full-length image", "Download PDF", "Print"]) {
       assert.equal(await button(page, name).count(), 1, name);
     }
-    if (width === 390) assert.equal((await button(page, "Save image").boundingBox()).y, print.y);
+    if (width === 390) assert.equal((await button(page, "Save full-length image").boundingBox()).y, print.y);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.style.setProperty("--safe-area-bottom", "34px"));
-  await button(page, "Back to sharing").press("Enter");
-  assert.equal(await page.evaluate(() => window.scrollY), 0);
-  assert.ok(await page.locator("h1[aria-current=step]").evaluate(el => el === document.activeElement));
   await page.evaluate(() => HTMLCanvasElement.prototype.toDataURL = () => "data:,");
-  await click(page, "Save image");
+  await click(page, "Save full-length image");
   await page.getByText(/Couldn’t save the image/).waitFor();
   assert.ok(await button(page, "Print").isEnabled());
+  await click(page, "Share");
   await click(page, "Copy link");
   const link = await page.evaluate(() => window.copied);
   assert.deepEqual(Object.values(raw(link).answers), ["marker01","marker02","marker03","marker07","marker12"]);
@@ -349,9 +356,10 @@ test("mobile send actions, QR, long links, rapid reload and local-only warning",
   await writeFile("coverage/sharing/" + engine + "-qr.txt", link);
   await click(page, "Show QR code");
   assert.equal(await qr.count(), 0);
+  await click(page, "Close");
   await click(page, "URL Mode");
   await click(page, "Turn on URL Mode");
-  await click(page, "Back to Review");
+  await review(page);
   await format(page, /^Summary intro/);
   const address = page.url();
   assert.deepEqual(Object.values(raw(address).answers), ["marker01","marker02","marker03"]);
@@ -497,4 +505,60 @@ test("landing samples support keyboard selection and narrow screens", async t =>
   await page.getByRole("heading", { name: "Who’s your intro for?" }).waitFor();
   assert.equal(await page.locator(".manual-preview-shell").count(), 0);
   await fits(page);
+});
+
+test("completion exposes PDF and poster before review", async t => {
+  const page = await open(t, "/manual/talk", 390);
+  await input(page).fill("One answer");
+  await click(page, "Preview");
+  await button(page, "Change what’s included").waitFor();
+  for (const name of ["Download PDF", "Save poster", "Share"]) {
+    assert.ok(await button(page, name).isVisible(), name);
+  }
+});
+
+test("each question set downloads a PDF and poster from its finished document", async t => {
+  for (const [mode, state] of Object.entries(SAMPLE_STATES_BY_MODE)) {
+    const page = await open(t, "/manual/" + mode, mode === "me" ? 390 : 1280);
+    await upload(page, state);
+    await page.getByText("Draft restored in Memory Mode.").waitFor();
+    await click(page, /^Preview/);
+    await button(page, "Download PDF").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: "coverage/sharing/" + mode + "-ready.png" });
+    const [pdf] = await Promise.all([page.waitForEvent("download"), click(page, "Download PDF")]);
+    assert.equal((await readFile(await pdf.path())).toString("ascii", 0, 4), "%PDF");
+    await click(page, "Save poster");
+    const [png] = await Promise.all([page.waitForEvent("download"), click(page, "Download poster")]);
+    const bytes = await readFile(await png.path());
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1080, 1350]);
+    await click(page, "Close");
+  }
+});
+
+test("sharing offers clean text, file handoff and failure recovery", async t => {
+  const page = await open(t, "/manual/talk", 390);
+  await upload(page, draft());
+  await page.getByText("Draft restored in Memory Mode.").waitFor();
+  await click(page, "Preview");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", { value: data => !!data.files?.length });
+    Object.defineProperty(navigator, "share", { value: async ({ files }) => {
+      window.shared = files.map(file => file.type);
+      throw new DOMException("Denied", "NotAllowedError");
+    } });
+  });
+  await click(page, "Share");
+  await click(page, "Copy text");
+  const text = await page.evaluate(() => window.copied);
+  assert.match(text, /note01/);
+  assert.doesNotMatch(text, /note04|note05|#s=/);
+  await click(page, "PDF document");
+  await click(page, "Share PDF");
+  await page.getByRole("alert").filter({ hasText: /Couldn’t share/ }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.shared), ["application/pdf"]);
+  await click(page, "Other options");
+  await click(page, "Poster image");
+  await click(page, "Share poster");
+  assert.ok(await page.evaluate(() => window.shared.length && window.shared.every(type => type === "image/png")));
 });

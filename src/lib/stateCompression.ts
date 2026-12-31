@@ -4,14 +4,53 @@
  */
 
 import LZString from "lz-string";
-import { ManualState } from "./schemaTypes";
+import type { ManualState } from "./schemaTypes";
 import { createShareSafeState } from "./visibilityPolicy";
 import { parseManualState } from "./parseManualState";
 
+const compactPrefix = "~1.";
+
+function packState(state: ManualState) {
+  const { mode, answers, answerNotes, visibilityByQuestion, updatedAt, artifactFormat, tone, onboarding } =
+    createShareSafeState(state);
+  // Keep durable question IDs so reordering the bank cannot change a saved link.
+  const responses = Object.keys(visibilityByQuestion).map(id => answerNotes?.[id]
+    ? [id, answers[id] ?? null, answerNotes[id]]
+    : [id, answers[id]]);
+  return [
+    mode, updatedAt, responses, artifactFormat === "summary" ? 1 : 0, tone ?? null,
+    onboarding ? [onboarding.depth, onboarding.recipient, onboarding.misunderstanding] : null,
+  ];
+}
+
+function unpackState(raw: unknown) {
+  if (!Array.isArray(raw) || raw.length !== 6) return null;
+  const [mode, updatedAt, responses, format, tone, context] = raw;
+  if (!Array.isArray(responses) || (format !== 0 && format !== 1)) return null;
+  if (context !== null && (!Array.isArray(context) || context.length !== 3)) return null;
+
+  const answers: Record<string, unknown> = Object.create(null);
+  const answerNotes: Record<string, unknown> = Object.create(null);
+  const visibilityByQuestion: Record<string, "share"> = Object.create(null);
+  for (const response of responses) {
+    if (!Array.isArray(response) || (response.length !== 2 && response.length !== 3)) return null;
+    const [id, answer, note] = response;
+    if (typeof id !== "string" || id in visibilityByQuestion || (answer === null && response.length === 2)) return null;
+    if (answer !== null) answers[id] = answer;
+    if (response.length === 3) answerNotes[id] = note;
+    visibilityByQuestion[id] = "share";
+  }
+
+  return {
+    mode, updatedAt, answers, answerNotes, visibilityByQuestion, tone: tone ?? undefined,
+    artifactFormat: format === 1 ? "summary" : "full",
+    onboarding: context === null ? undefined : { depth: context[0], recipient: context[1], misunderstanding: context[2] },
+  };
+}
+
 export function encodeState(state: ManualState): string {
   try {
-    const json = JSON.stringify(createShareSafeState(state));
-    return LZString.compressToEncodedURIComponent(json);
+    return compactPrefix + LZString.compressToEncodedURIComponent(JSON.stringify(packState(state)));
   } catch (e) {
     console.error("Failed to encode state:", e);
     return "";
@@ -20,10 +59,14 @@ export function encodeState(state: ManualState): string {
 
 export function decodeState(encoded: string): ManualState | null {
   try {
-    if (encoded.length > 65536 || !/^[A-Za-z0-9+$-]+$/.test(encoded)) return null;
-    const decompressed = LZString.decompressFromEncodedURIComponent(encoded);
+    if (encoded.length > 65536) return null;
+    const compact = encoded.startsWith(compactPrefix);
+    const payload = compact ? encoded.slice(compactPrefix.length) : encoded;
+    if (!/^[A-Za-z0-9+$-]+$/.test(payload)) return null;
+    const decompressed = LZString.decompressFromEncodedURIComponent(payload);
     if (!decompressed) return null;
-    const parsed = parseManualState(JSON.parse(decompressed));
+    const raw: unknown = JSON.parse(decompressed);
+    const parsed = parseManualState(compact ? unpackState(raw) : raw);
     return parsed && createShareSafeState(parsed);
   } catch {
     return null;

@@ -14,7 +14,6 @@ import { BelowFold } from './components/BelowFold';
 import { loadManualBuilder } from './lib/manualRoutePreload';
 import { HOME_PATH, manualModePath } from './lib/routes';
 import { ConnectionStatus } from './components/ConnectionStatus';
-import { UpdatePrompt } from './components/UpdatePrompt';
 
 const ManualBuilder = lazy(() =>
   loadManualBuilder().then((module) => ({
@@ -113,7 +112,6 @@ function AppContent() {
       </a>
       <SiteHeader />
       <ConnectionStatus />
-      <UpdatePrompt />
       <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col items-center w-full">
         <div className="w-full">
           <Routes>

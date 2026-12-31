@@ -158,11 +158,13 @@ test("keyboard skips, note-only progress, backup, review and shared intro agree"
   await press(page, "Change what’s included");
   await page.getByRole("button", { name: /Review individual answers/ }).click();
   await page.locator("#answer-review-panel").getByText("Note: Keep this nuance").waitFor();
-  await press(page, "More ways to share or save");
+  await press(page, "Done");
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
     value: { async writeText(text) { window.copied = text; } },
   }));
+  await press(page, "Share");
   await press(page, "Copy link");
+  await press(page, "Close");
   const link = await page.evaluate(() => window.copied);
   assert.deepEqual(decodeState(new URL(link).hash.slice(3)).answerNotes, state.answerNotes);
   assert.match(await page.locator("main").innerText(), /Keep this nuance/);
@@ -180,10 +182,10 @@ test("a refused history write cannot unmount the draft during a privacy change",
   await page.locator("[aria-labelledby^=question-]:is(input,textarea)").fill("keep this answer");
   await press(page, "Preview intro");
   await press(page, "Change what’s included");
-  await press(page, "More ways to share or save");
+  await press(page, "Done");
   await press(page, "URL Mode");
   await press(page, "Turn on URL Mode");
-  await press(page, "Review sharing");
+  await press(page, "Change what’s included");
   await page.getByRole("button", { name: /Review individual answers/ }).click();
   await page.locator("#edit-T_M_01").click();
   await page.evaluate(() => {

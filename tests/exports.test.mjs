@@ -80,7 +80,11 @@ function checkPDF(path, format, openings) {
   assert.ok(pages.some(page => /NoteOnlyMarkx{180}EndMark/.test(page.replace(/\s/g, ""))),
     "Keep the short standalone note together");
   assert.ok(pages.length >= 2 && pages.every(s => s.trim()), "Expected a multipage PDF without blank pages");
-  if (format === "full") assert.equal(pages.length, 2, "The closing section should fit on the second page");
+  if (path.endsWith("-download.pdf")) {
+    for (const [index, page] of pages.entries()) {
+      assert.match(page, new RegExp(`\\b${index + 1}\\s*/\\s*${pages.length}\\b`));
+    }
+  }
   for (const opening of openings) {
     assert.ok(pages.some(page => page.replace(/\s/g, "").includes(opening)), "Detached section heading: " + opening);
   }
@@ -189,17 +193,16 @@ test("PDF, print and image outputs use only the selected format on desktop and m
         await page.getByText("Draft restored in Memory Mode.").waitFor();
         await button(mobile ? "Preview" : "Preview intro").click();
         assert.equal(await page.locator("html").getAttribute("data-theme-resolved"), colorScheme);
-        await page.getByRole("radio", { name: "Private view" }).click();
-        await page.getByText(/PrivateMarkNote/).first().waitFor();
-        await printPDF(page, "full", label + "-personal-preview");
+        await button("Download PDF").waitFor();
+        await button("Save poster").waitFor();
+        assert.equal(await page.getByText(/PrivateMarkNote/).count(), 0);
         await button("Change what’s included").last().click();
         for (const [format, title] of [["private", "Private copy"], ["summary", "Summary intro"], ["full", "Full intro"]]) {
-          if (format === "full") await page.getByRole("radio", { name: /^Private copy/ }).click();
           await page.getByRole("radio", { name: new RegExp("^" + title) }).click();
-          await button(format === "private" ? "Save private copy" : "More ways to share or save").last().click();
+          await button("Done").click();
           const name = label + "-" + format;
           const isPrivate = format === "private";
-          const image = button(isPrivate ? "Save private image" : "Save image");
+          const image = button(isPrivate ? "Save private full-length image" : "Save full-length image");
           await image.waitFor();
           const pdf = button(isPrivate ? "Download private PDF" : "Download PDF");
           assert.ok(await pdf.isVisible(), "Dedicated PDF action");
@@ -219,7 +222,8 @@ test("PDF, print and image outputs use only the selected format on desktop and m
           const before = await page.evaluate(() => window.printCount);
           const [download] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), pdf.click()]);
           assert.equal(await page.evaluate(() => window.printCount), before);
-          assert.equal(download.suggestedFilename(), `parichay-${format}-intro-talk.pdf`);
+          const prefix = isPrivate ? "Private - " : format === "summary" ? "Summary - " : "";
+          assert.equal(download.suggestedFilename(), `${prefix}What I want to say.pdf`);
           const path = `coverage/exports/${name}-download.pdf`;
           await download.saveAs(path);
           const bytes = readFileSync(path, "latin1");
@@ -248,9 +252,26 @@ test("PDF, print and image outputs use only the selected format on desktop and m
           const key = colorScheme + format;
           if (compositions.has(key)) assert.deepEqual(pixels, compositions.get(key), "PNG depends on viewport");
           compositions.set(key, pixels);
-          if (format !== "full") await button(mobile ? "Back to Review" : "Review sharing").click();
+          if (label === "chromium-390-dark" && isPrivate) {
+            await button("Save private poster").click();
+            const poster = page.getByRole("dialog");
+            const next = poster.getByRole("button", { name: "Next page" });
+            const downloadPoster = poster.getByRole("button", { name: "Download poster" });
+            const path = `coverage/exports/${name}-poster.png`;
+            assert.ok(await next.isEnabled(), "A long private copy needs multiple poster pages");
+            await next.click();
+            assert.ok(await poster.getByRole("button", { name: "Previous page" }).isEnabled());
+            const [savedPoster] = await Promise.all([page.waitForEvent("download"), downloadPoster.click()]);
+            await savedPoster.saveAs(path);
+            const png = readFileSync(path);
+            assert.equal(png.toString("ascii", 1, 4), "PNG");
+            assert.equal(png.readUInt32BE(16), 1080);
+            assert.equal(png.readUInt32BE(20), 1350);
+            await poster.getByRole("button", { name: "Close", exact: true }).click();
+          }
+          if (format !== "full") await button("Change what’s included").last().click();
         }
-        assert.equal(downloads, 6);
+        assert.equal(downloads, label === "chromium-390-dark" ? 7 : 6);
         assert.equal(await page.evaluate(() => window.violation), undefined);
         assert.deepEqual(errors, []);
       });

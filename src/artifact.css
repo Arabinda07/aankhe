@@ -110,3 +110,39 @@
     .studio-layout:has(.review-layout) .studio-nav { max-width: none; }
   }
 }
+
+@media screen {
+  .document-actions, .document-dock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1.5rem;
+    margin-inline: auto;
+  }
+  .document-dock {
+    position: fixed;
+    z-index: 40;
+    inset: auto 0 0;
+    justify-content: space-evenly;
+    gap: .25rem;
+    padding: .5rem .5rem calc(.5rem + var(--safe-area-bottom));
+    background: var(--parichay-surface);
+    border-top: 1px solid var(--parichay-border);
+  }
+  .studio-layout .letter-tools:has(h1) { margin-bottom: 1rem; }
+  .document-actions + .letter-tools, .document-dock + .letter-tools {
+    justify-content: start;
+    margin-top: .35rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--parichay-border);
+  }
+  @container (width < 62rem) {
+    .document-actions { max-width: 41rem; }
+  }
+  @container (width < 31rem) {
+    .document-actions { justify-content: space-around; gap: .5rem; }
+    .document-actions > :first-child { width: 100%; }
+  }
+}
+
+@media (min-width: 40rem) { .document-dock { display: none; } }

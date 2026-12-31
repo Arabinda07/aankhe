@@ -1,7 +1,8 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { List } from "@phosphor-icons/react/dist/csr/List";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { HOW_IT_WORKS_PATH, PRIVACY_PATH } from "../lib/routes";
+import { HOW_IT_WORKS_PATH, MANUAL_PATH_PREFIX, PRIVACY_PATH } from "../lib/routes";
+import { scheduleServiceWorkerRegistration } from "../lib/serviceWorkerRegistration";
 import { cn } from "../lib/utils";
 import { ParichayMark } from "./ParichayMark";
 // Capture beforeinstallprompt before the lazy mobile menu opens.
@@ -18,9 +19,15 @@ const MobileHeaderMenu = lazy(() =>
 
 export function SiteHeader() {
   const { pathname } = useLocation();
+  const [restart, setRestart] = useState<(() => void) | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [shouldLoadMobileMenu, setShouldLoadMobileMenu] = useState(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const restartFromMenu = pathname.startsWith(MANUAL_PATH_PREFIX) ? null : restart;
+
+  useEffect(() => {
+    scheduleServiceWorkerRegistration((update) => setRestart(() => update));
+  }, []);
 
   const prepareMobileMenu = () => setShouldLoadMobileMenu(true);
   const openMobileMenu = () => {
@@ -57,7 +64,10 @@ export function SiteHeader() {
             onClick={openMobileMenu}
             onFocus={prepareMobileMenu}
             onPointerEnter={prepareMobileMenu}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2 @min-[36rem]:hidden"
+            className={cn(
+              "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2",
+              !restartFromMenu && "@min-[36rem]:hidden"
+            )}
           >
             <List size={24} aria-hidden="true" />
           </button>
@@ -69,6 +79,7 @@ export function SiteHeader() {
             open={isMobileMenuOpen}
             onOpenChange={setIsMobileMenuOpen}
             restoreFocus={() => mobileMenuButtonRef.current?.focus()}
+            onRestart={restartFromMenu}
           />
         </Suspense>
       )}

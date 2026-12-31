@@ -20,13 +20,14 @@ import { composeManual as buildComposedManual, type ManualComposeOptions } from 
 import { generateSharedUrl } from "./stateCompression";
 import { parseManualState, isSupportedManualMode } from "./parseManualState";
 export { isSupportedManualMode } from "./parseManualState";
-import { hasQuestionResponse, createVisibilityPolicy, type VisibilityCounts } from "./visibilityPolicy";
+import { publicFormat, hasQuestionResponse, createVisibilityPolicy, type VisibilityCounts } from "./visibilityPolicy";
 
 export type ManualAnswer = ManualState["answers"][string];
 
 export interface ManualWorkspace extends ManualWorkspaceActions {
   excludedSections: string[];
   artifactFormat: ArtifactFormat;
+  publicFormat: "summary" | "full";
   tone: TonePreference;
   hasResponse: (id: string) => boolean;
   hasLocalOnlyContent: boolean;
@@ -112,6 +113,7 @@ export function createManualWorkspace(
   return {
     ...actions,
     excludedSections: state.excludedSections ?? [],
+    publicFormat: publicFormat(state),
     artifactFormat: state.artifactFormat ?? "full",
     tone: state.tone ?? "default",
     hasResponse: (id) => hasQuestionResponse(state, id),
