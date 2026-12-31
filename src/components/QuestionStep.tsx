@@ -29,7 +29,6 @@ import { SoftButton } from "./SoftButton";
 import { AnswerInput } from "./inputs";
 import type { AnswerValue } from "./inputs";
 
-// Re-export AnswerInput for consumers that imported it from QuestionStep
 export { AnswerInput } from "./inputs";
 
 interface QuestionStepProps {
@@ -70,6 +69,7 @@ export function QuestionStep({
   const showAnswerDetails = hasAnswer || hasNote;
   const [isNuanceOpen, setIsNuanceOpen] = useState(hasNote);
   const [isVisibilityOpen, setIsVisibilityOpen] = useState(false);
+  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
   const visibilityLabel = getVisibilityLabel(visibility);
   const visibilityIcon = getVisibilityIcon(visibility);
 
@@ -105,6 +105,35 @@ export function QuestionStep({
         />
       </div>
 
+      <div className="flex flex-wrap items-center gap-x-4">
+        <SoftButton
+          className="text-lg"
+          forward
+          onClick={onNext}
+          disabled={!showAnswerDetails}
+          variant="primary"
+        >
+          {isLast ? "Review intro" : "Continue"}
+        </SoftButton>
+        {!isFirst && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="type-ui-label inline-flex min-h-11 items-center justify-center gap-2 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+          >
+            <CaretLeft size={16} aria-hidden="true" />
+            Previous
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onNext}
+          className="type-ui-label inline-flex min-h-11 items-center justify-center min-w-11 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+        >
+          Skip
+        </button>
+      </div>
+
       <div>
         <div className="flex min-h-11 flex-wrap items-center gap-x-3">
           <p className="type-caption flex items-center gap-2 text-parichay-text">
@@ -123,12 +152,6 @@ export function QuestionStep({
             Change
           </button>
         </div>
-
-        <p role="status" className="type-caption text-parichay-muted">
-          {visibility === "share" ? "Share includes it in selected sections." :
-            visibility === "private" ? "Private keeps it out of links and public exports." :
-            "Hide leaves it out of every intro."}
-        </p>
         {isVisibilityOpen && (
           <div id={`${question.id}-visibility-panel`} className="mt-4">
             <VisibilityControl
@@ -137,14 +160,11 @@ export function QuestionStep({
               onVisibilityChange={onVisibilityChange}
               describedBy={visibilityDescriptionId}
             />
-            <details className="group">
-              <summary className="type-caption min-h-11 cursor-pointer py-2 text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2">
-                Who can see this answer?
-              </summary>
-              <p id={visibilityDescriptionId} className="type-caption pb-2 text-parichay-muted">
-                Share includes it in selected sections. Private keeps it out of links and public exports. Hide leaves it out of every intro. A draft backup keeps all three.
-              </p>
-            </details>
+            <p id={visibilityDescriptionId} className="type-caption pb-2 text-parichay-muted">
+              {visibility === "share" ? "Share includes it in selected sections." :
+                visibility === "private" ? "Private keeps it out of links and public exports." :
+                  "Hide leaves it out of every intro."}
+            </p>
           </div>
         )}
       </div>
@@ -182,55 +202,42 @@ export function QuestionStep({
         )}
       </div>
 
-      <p id="clear-warning" className="type-caption text-parichay-muted">
-        {showAnswerDetails ? "Either choice clears your answer and note." : "You can skip any question."}
-      </p>
-      <div className="mt-0 flex flex-wrap items-center gap-x-4">
+      <div>
         <button
           type="button"
-          onClick={() => handleSensitiveSkip("doesNotFit")}
-          aria-describedby={showAnswerDetails ? `${questionLabelId} clear-warning` : questionLabelId}
-          className="type-caption min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+          aria-expanded={isLeaveOpen}
+          onClick={() => setIsLeaveOpen(open => !open)}
+          className="type-caption min-h-11 px-1 py-2 text-parichay-muted hover:text-parichay-text"
         >
-          Doesn’t apply
+          Leave this question
         </button>
-        <button
-          type="button"
-          onClick={() => handleSensitiveSkip("notReady")}
-          aria-describedby={showAnswerDetails ? `${questionLabelId} clear-warning` : questionLabelId}
-          className="type-caption min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-        >
-          Not ready yet
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4">
-        <SoftButton
-          className="text-lg"
-          forward
-          onClick={onNext}
-          disabled={!showAnswerDetails}
-          variant="primary"
-        >
-          {isLast ? "Review intro" : "Continue"}
-        </SoftButton>
-        {!isFirst && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="type-ui-label inline-flex min-h-11 items-center justify-center gap-2 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-          >
-            <CaretLeft size={16} aria-hidden="true" />
-            Previous
-          </button>
+        {isLeaveOpen && (
+          <div className="mt-1">
+            {showAnswerDetails && (
+              <p id="clear-warning" className="type-caption text-parichay-muted">
+                Either choice clears your answer and note.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-x-4">
+              <button
+                type="button"
+                onClick={() => handleSensitiveSkip("doesNotFit")}
+                aria-describedby={showAnswerDetails ? `${questionLabelId} clear-warning` : questionLabelId}
+                className="type-caption min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+              >
+                Doesn’t apply
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSensitiveSkip("notReady")}
+                aria-describedby={showAnswerDetails ? `${questionLabelId} clear-warning` : questionLabelId}
+                className="type-caption min-h-11 px-1 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
+              >
+                Not ready yet
+              </button>
+            </div>
+          </div>
         )}
-        <button
-          type="button"
-          onClick={onNext}
-          className="type-ui-label inline-flex min-h-11 items-center justify-center min-w-11 py-2 text-parichay-muted transition-colors hover:text-parichay-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parichay-focus focus-visible:ring-offset-2"
-        >
-          Skip
-        </button>
       </div>
     </div>
   );

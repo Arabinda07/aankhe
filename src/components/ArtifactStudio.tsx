@@ -17,6 +17,7 @@ import { Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { CaretLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import type { ComposedManual } from "../lib/schemaTypes";
 import { SoftButton } from "./SoftButton";
+import { whatsappShareUrl } from "../lib/shareActions";
 
 interface ArtifactStudioProps {
   manual: ManualWorkspace;
@@ -50,6 +51,8 @@ export function ArtifactStudio({ manual: workspace, onBackToAnswers, onExit }: A
     printManual,
     copyLink,
     copyMessage,
+    nativeShare,
+    canNativeShare,
   } = useArtifactExport(artifactRef, workspace.mode, policy.sharedUrl, policy.exportMode, policy.manual);
 
   const step = useRef<HTMLHeadingElement>(null);
@@ -115,12 +118,41 @@ export function ArtifactStudio({ manual: workspace, onBackToAnswers, onExit }: A
         <>
           <div className="letter-tools">
             <PreviewModeToggle viewMode={viewMode} onViewModeChange={setPreviewMode} />
-            <SoftButton forward onClick={() => moveToTab("review")}>Review sharing</SoftButton>
+            {policy.exportMode === "included" && policy.sharedUrl && (
+              <>
+                <p className="type-caption text-parichay-muted">
+                  {policy.reviewCounts.included} included. Private and omitted answers stay out of the link.
+                </p>
+                {canNativeShare && (
+                  <SoftButton onClick={() => { void nativeShare(); }}>Share</SoftButton>
+                )}
+                <SoftButton variant={canNativeShare ? "secondary" : "primary"} onClick={copyLink}>
+                  {copied ? "Link copied" : "Copy link"}
+                </SoftButton>
+                <a
+                  href={whatsappShareUrl(workspace.mode, policy.sharedUrl)}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="type-ui-label inline-flex min-h-11 items-center text-parichay-accent hover:text-parichay-text"
+                >
+                  WhatsApp
+                </a>
+              </>
+            )}
+            {workspace.onboarding?.depth === "short" && (
+              <SoftButton variant="secondary" onClick={() => {
+                workspace.updateDepth("manual");
+                onBackToAnswers();
+              }}>
+                Write more
+              </SoftButton>
+            )}
+            <SoftButton variant="secondary" forward onClick={() => moveToTab("review")}>Change what’s included</SoftButton>
           </div>
           {preview.sections.length ? (
             <PreviewDocument manual={preview} printable={!printSeparately} />
           ) : (
-            <p className="type-artifact-prose">There’s nothing in this view yet. Go back to your answers or review which sections and answers you’ve included.</p>
+            <p className="type-artifact-prose">There’s nothing in this view yet. Include at least one answer, or go back and change what you share.</p>
           )}
         </>
       )}
@@ -167,6 +199,8 @@ export function ArtifactStudio({ manual: workspace, onBackToAnswers, onExit }: A
                   copiedMessage={copiedMessage}
                   failedCopy={failedCopy}
                   onCopyMessage={copyMessage}
+                  onNativeShare={() => { void nativeShare(); }}
+                  nativeShareAvailable={canNativeShare}
                 />
               )}
               {urlMode ? (

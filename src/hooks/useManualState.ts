@@ -73,6 +73,15 @@ export function useManualState(initial: ManualState, restore: (draft: ManualStat
       lastPublicFormat: artifactFormat === "private" ? publicFormat(prev) : artifactFormat,
     })),
     updateTone: tone => update(() => ({ tone })),
+    updateDepth(depth) {
+      update(prev => ({
+        onboarding: {
+          recipient: prev.onboarding?.recipient ?? "",
+          misunderstanding: prev.onboarding?.misunderstanding ?? "",
+          depth,
+        },
+      }));
+    },
     setStorageMode(storageMode) {
       if (storageMode === "memory") clearAddress();
       setState(prev => ({ ...prev, storageMode }));

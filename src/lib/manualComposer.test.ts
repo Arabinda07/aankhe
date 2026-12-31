@@ -15,19 +15,38 @@ const draft: ManualState = {
   visibilityByQuestion: {},
 };
 
+test("a finished short intro with default visibility still has a shareable preview", () => {
+  const state: ManualState = {
+    mode: "us",
+    storageMode: "memory",
+    updatedAt: "2026-05-10T00:00:00.000Z",
+    onboarding: { depth: "short", recipient: "two of us", misunderstanding: "" },
+    answers: {
+      U_M_01: "space_then_return",
+      U_M_02: ["clear_plans"],
+      U_M_05: ["ask_before_assuming"],
+    },
+    visibilityByQuestion: {},
+  };
+  const manual = composeManual(state, { viewMode: "included" });
+  assert.ok(manual.sections.length > 0);
+  assert.equal(manual.shareableCount, 3);
+});
+
 test("the shared sample keeps the writer’s words and ends with the selected answers", () => {
   const manual = composeManual(SAMPLE_PERSONAL_STATE, { viewMode: "included" });
   assert.equal(manual.title, "A little about me");
   assert.deepEqual(manual.sections.map(section => section.title), [
-    "What helps me feel close", "How I communicate", "After a disagreement",
+    "What helps me feel close", "How I communicate", "Boundaries", "Time together and time alone",
   ]);
   assert.deepEqual(manual.recognitionSummaries, []);
   assert.deepEqual(manual.sections.flatMap(section => section.details.map(detail => detail.text)), [
     "When I’m having a hard time, it helps if you give me space and stay nearby quietly.",
-    "When I want to feel close but find it hard to ask, I linger nearby or send something small instead of asking directly.",
+    "I tend to notice care through small check-ins and respecting my space.",
     "When something matters, it helps me to write first.",
     "If I pause before replying, I am usually trying to give you a careful answer rather than pulling away.",
-    "It helps me to have time to settle, then come back to what happened. I also appreciate reassurance that we’re still okay.",
+    "For unplanned calls, it helps me when you ask before calling.",
+    "When we spend a long time together, I may need recovery time afterward.",
   ]);
 });
 
@@ -106,7 +125,7 @@ test("summary starts with nonempty sections, including note-only responses, and 
   assert.deepEqual(empty.sections, []);
   assert.deepEqual(empty.recognitionSummaries, []);
   assert.equal(empty.atAGlance, "");
-  assert.equal(composeManual(SAMPLE_PERSONAL_STATE).hiddenCount, 1);
+  assert.equal(composeManual(SAMPLE_PERSONAL_STATE).hiddenCount, 0);
 });
 
 test("recognition uses only explicit, visible choices and never guesses from free text", () => {

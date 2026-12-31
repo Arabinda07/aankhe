@@ -123,8 +123,8 @@ test("one deferred worker, offline deep route and PNG, update with an unsaved se
   }, marker);
   assert.deepEqual(faces, Array(6).fill("loaded"));
   await button(draft, "Preview intro").click();
-  await button(draft, "Review sharing").first().click();
-  await button(draft, "Continue to share or save").click();
+  await button(draft, "Change what’s included").first().click();
+  await button(draft, "More ways to share or save").click();
   const download = draft.waitForEvent("download");
   await button(draft, "Save image").click();
   const png = await readFile(await (await download).path());

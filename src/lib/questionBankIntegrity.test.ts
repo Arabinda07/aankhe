@@ -14,6 +14,7 @@ const modes: ModeId[] = ["me", "work", "talk", "us"];
 
 test("manual depth controls the active question count for every mode", () => {
   const expectedCounts: Record<ManualDepth, number> = {
+    short: 3,
     note: 5,
     manual: 12,
     deep: 36,
@@ -32,6 +33,24 @@ test("manual depth controls the active question count for every mode", () => {
   }
 });
 
+test("short intros use three share-default questions so a finished draft can be sent", () => {
+  for (const mode of modes) {
+    const questions = getModeConfigForDepth(mode, "short").questions;
+    assert.equal(questions.length, 3, `${mode} short count`);
+    assert.ok(
+      questions.every((question) => question.defaultVisibility === "share"),
+      `${mode} short questions must default to Share`,
+    );
+  }
+});
+
+test("legacy note depth keeps the original five question ids", () => {
+  assert.deepEqual(
+    getModeConfigForDepth("us", "note").questions.map((question) => question.id),
+    ["U_M_06", "U_M_07", "U_M_09", "U_M_10", "U_M_03"],
+  );
+});
+
 test("every full manifest contains 12 mvp questions and 24 deep questions", () => {
   for (const mode of modes) {
     const questions = PROTOCOL_MANIFEST[mode].questions;
@@ -41,6 +60,21 @@ test("every full manifest contains 12 mvp questions and 24 deep questions", () =
 
     assert.equal(questions.filter((question) => question.depth === "mvp").length, 12, `${mode} mvp count`);
     assert.equal(questions.filter((question) => question.depth === "deep").length, 24, `${mode} deep count`);
+  }
+});
+
+test("sample visibility matches the live question defaults", () => {
+  for (const [mode, state] of Object.entries(SAMPLE_STATES_BY_MODE)) {
+    const questions = PROTOCOL_MANIFEST[state.mode].questions;
+    for (const [id, visibility] of Object.entries(state.visibilityByQuestion)) {
+      const question = questions.find((item) => item.id === id);
+      assert.ok(question, `${mode} sample visibility for unknown ${id}`);
+      assert.equal(
+        visibility,
+        question.defaultVisibility,
+        `${id} sample visibility ${visibility} differs from default ${question.defaultVisibility}`,
+      );
+    }
   }
 });
 

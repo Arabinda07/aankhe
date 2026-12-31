@@ -19,10 +19,13 @@ export const SAMPLE_PERSONAL_STATE: ManualState = {
   answers: {
     "M_M_01": ["space", "quiet_company"],
     "M_M_03": ["time_then_return", "reassurance"],
+    "M_M_04": "recover",
     "M_M_05": "I linger nearby or send something small instead of asking directly",
     "M_M_06": "quiet as distance",
+    "M_M_07": "ask_first",
     "M_M_10": "write_first",
     "M_M_11": "enough time to finish the thought",
+    "M_M_12": ["check_ins", "respecting_space"],
   },
   answerNotes: {
     "M_M_10": "If I pause before replying, I am usually trying to give you a careful answer rather than pulling away.",
@@ -31,11 +34,14 @@ export const SAMPLE_PERSONAL_STATE: ManualState = {
   },
   visibilityByQuestion: {
     "M_M_01": "share",
-    "M_M_03": "share",
-    "M_M_05": "share",
+    "M_M_03": "private",
+    "M_M_04": "share",
+    "M_M_05": "private",
     "M_M_06": "private",
+    "M_M_07": "share",
     "M_M_10": "share",
-    "M_M_11": "hide",
+    "M_M_11": "private",
+    "M_M_12": "share",
   },
 };
 
@@ -72,7 +78,7 @@ export const SAMPLE_WORK_STATE: ManualState = {
     "W_M_05": "private",
     "W_M_06": "private",
     "W_M_07": "share",
-    "W_M_10": "hide",
+    "W_M_10": "share",
   },
 };
 

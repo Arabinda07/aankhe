@@ -11,7 +11,7 @@ export type Visibility = "share" | "private" | "hide";
 
 export type StorageMode = "memory" | "url";
 
-export type ManualDepth = "note" | "manual" | "deep";
+export type ManualDepth = "short" | "note" | "manual" | "deep";
 
 export type ArtifactFormat = "full" | "summary" | "private";
 

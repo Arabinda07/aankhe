@@ -5,11 +5,12 @@
 
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { ManualViewMode } from "../lib/visibilityPolicy";
-import type { ComposedManual } from "../lib/schemaTypes";
+import type { ComposedManual, ModeId } from "../lib/schemaTypes";
+import { canNativeShare, sharePayload } from "../lib/shareActions";
 
 export function useArtifactExport(
   artifactRef: RefObject<HTMLElement | null>,
-  mode: string,
+  mode: ModeId,
   sharedUrl: string,
   exportMode: ManualViewMode,
   manual: ComposedManual
@@ -98,6 +99,18 @@ export function useArtifactExport(
     }
   };
 
+  const nativeShare = async () => {
+    if (!sharedUrl || !canNativeShare()) return false;
+    const payload = sharePayload(mode, sharedUrl);
+    try {
+      await navigator.share({ text: payload.combined });
+      return true;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return false;
+      return false;
+    }
+  };
+
   const currentCopy = sharedUrl && copy?.text.endsWith(sharedUrl) ? copy : null;
   return {
     isExporting,
@@ -111,5 +124,7 @@ export function useArtifactExport(
     printManual: () => window.print(),
     copyLink: () => copyText(sharedUrl),
     copyMessage: copyText,
+    nativeShare,
+    canNativeShare: canNativeShare(),
   };
 }

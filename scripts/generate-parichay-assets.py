@@ -480,10 +480,9 @@ def draw_social(path: Path, size: tuple[int, int], square: bool = False) -> None
 
 
 def write_social_assets() -> None:
-    draw_social(PUBLIC / "og-image.png", (1200, 630))
-    draw_social(PUBLIC / "twitter-image.png", (1200, 675))
-    draw_social(PUBLIC / "og-square.png", (1200, 1200), square=True)
-    shutil.copy2(PUBLIC / "og-image.png", SOURCE / "og-master.png")
+    # Social cards are rendered from docs/brand/source/render-social-cards.mjs.
+    # Do not restore the old lockup here: it would overwrite the composed cards.
+    return
 
     og_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
   <title id="title">Parichay private intro studio</title>

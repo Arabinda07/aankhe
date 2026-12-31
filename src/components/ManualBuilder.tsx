@@ -10,15 +10,16 @@ import type { ManualState, OnboardingContext } from '../lib/schemaTypes';
 import { useQuestionController } from '../hooks/useQuestionController';
 import { QuestionStep } from './QuestionStep';
 import { ManualPreview } from './ManualPreview';
-import { DraftBackupControls } from './DraftBackupControls';
 import { motion, useReducedMotion } from 'motion/react';
 import { BookOpenText } from '@phosphor-icons/react/dist/csr/BookOpenText';
 import { PencilSimpleLine } from '@phosphor-icons/react/dist/csr/PencilSimpleLine';
 import { ArrowLineRight } from '@phosphor-icons/react/dist/csr/ArrowLineRight';
 import { createDefaultManualState, isSupportedManualMode } from "../lib/manualWorkspace";
+import { defaultOnboardingForMode } from "../lib/onboarding";
 import { decodeState } from "../lib/stateCompression";
 import { manualModePath } from '../lib/routes';
 import { ErrorBoundary } from './ErrorBoundary';
+import { DraftBackupControls } from './DraftBackupControls';
 import { SoftButton } from './SoftButton';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSwipeBack } from '../hooks/useSwipeBack';
@@ -64,10 +65,11 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
   restore: (draft: ManualState) => void;
 }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [saved] = useState(() => location.hash.startsWith("#s=") ? decodeState(location.hash.slice(3)) : null);
   const [hashError, setHashError] = useState(() => shouldShowHashRestoreError(location.hash, saved));
   const [initial] = useState(() => imported ?? saved ?? createDefaultManualState(
-    mode, "memory", location.state?.onboarding as OnboardingContext | undefined
+    mode, "memory", (location.state?.onboarding as OnboardingContext | undefined) ?? defaultOnboardingForMode(mode)
   ));
   const restoring = useRef(false);
   const { manual, syncError, clearAddress } = useManualState(initial, draft => {
@@ -152,7 +154,7 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
           <div key="empty" data-shared-intro className="reading-column space-y-4">
             <h1 className="type-serif-title-page">This link has no answers</h1>
             <p className="type-body">Ask the sender to check what they included and send you a new link.</p>
-            <SoftButton onClick={onBack}>Create your own</SoftButton>
+            <SoftButton onClick={onBack}>Start an intro</SoftButton>
           </div>
         ) : shared ? (
           <div className="letter-width pt-8 sm:pt-12">
@@ -178,8 +180,14 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
                 >
                   <BookOpenText size={18} aria-hidden="true" />Review &amp; export
                 </button>
-                <button type="button" className="type-ui-label min-h-11 text-parichay-accent" onClick={onBack}>
-                  Create your own
+                <button type="button" className="type-ui-label min-h-11 text-parichay-accent" onClick={() => {
+                  clearAddress();
+                  navigate(manualModePath(manual.mode), {
+                    replace: true,
+                    state: { onboarding: defaultOnboardingForMode(manual.mode) },
+                  });
+                }}>
+                  Write yours
                 </button>
               </nav>
             </div>
@@ -247,6 +255,12 @@ function ManualSession({ onBack, mode, imported, restore }: ManualBuilderProps &
             <div role="alert" className="reading-column space-y-4 py-6">
               <h1 className="type-serif-title-page">Preview couldn’t open</h1>
               <p className="type-body">Your answers are still here. Download a draft backup before reloading this tab.</p>
+              <DraftBackupControls
+                compact
+                mode={manual.mode}
+                onExportJson={manual.exportDraftJson!}
+                onImportJson={manual.importDraftJson!}
+              />
               <SoftButton onClick={() => setView("build")}>Back to answers</SoftButton>
             </div>
           }>

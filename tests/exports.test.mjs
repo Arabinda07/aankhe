@@ -192,11 +192,11 @@ test("PDF, print and image outputs use only the selected format on desktop and m
         await page.getByRole("radio", { name: "Private view" }).click();
         await page.getByText(/PrivateMarkNote/).first().waitFor();
         await printPDF(page, "full", label + "-personal-preview");
-        await button("Review sharing").last().click();
+        await button("Change what’s included").last().click();
         for (const [format, title] of [["private", "Private copy"], ["summary", "Summary intro"], ["full", "Full intro"]]) {
           if (format === "full") await page.getByRole("radio", { name: /^Private copy/ }).click();
           await page.getByRole("radio", { name: new RegExp("^" + title) }).click();
-          await button(format === "private" ? "Save private copy" : "Continue to share or save").last().click();
+          await button(format === "private" ? "Save private copy" : "More ways to share or save").last().click();
           const name = label + "-" + format;
           const isPrivate = format === "private";
           const image = button(isPrivate ? "Save private image" : "Save image");

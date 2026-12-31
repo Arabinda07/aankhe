@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
 import { chromium, firefox, webkit } from "playwright";
 import { preview } from "vite";
+import { createDefaultManualState, serializeManualStateBackup } from "../src/lib/manualWorkspace.ts";
 
 let browser, server;
 before(async () => {
@@ -65,18 +66,15 @@ test("desktop offers four direct choices and reserves a reader while the sample 
   assert.ok(await trigger.evaluate(el => el === document.activeElement));
 });
 
-test("setup keeps its primary action legible in forced colors and distinct depth icons", async t => {
+test("setup keeps its primary action legible in forced colors and distinct audience icons", async t => {
   const page = await open(t, { forcedColors: "active" });
   await page.goto("/");
-  await page.getByRole("button", { name: /^Work/ }).press("Enter");
-  const next = button(page, "Continue");
-  await next.focus();
-  assert.ok(await next.evaluate(el => getComputedStyle(el).outlineStyle === "solid"));
-  const height = (await next.boundingBox()).height;
-  await next.click();
-  assert.equal((await button(page, "Start the questions").boundingBox()).height, height);
-  const icons = page.locator("#onboarding label svg[width='24']");
-  assert.equal(new Set(await icons.evaluateAll(nodes => nodes.map(node => node.innerHTML))).size, 3);
+  const first = page.getByRole("button", { name: /^Someone close/ });
+  await first.focus();
+  assert.ok(await first.evaluate(el => getComputedStyle(el).outlineStyle === "solid"));
+  assert.ok((await first.boundingBox()).height >= 44);
+  const icons = page.locator("#onboarding button svg[width='24']");
+  assert.equal(new Set(await icons.evaluateAll(nodes => nodes.map(node => node.innerHTML))).size, 4);
 });
 
 test("the postbox moves beside the builder only when it fits and respects reduced motion", async t => {
@@ -102,13 +100,15 @@ test("the postbox moves beside the builder only when it fits and respects reduce
 for (const count of [5, 36]) {
   test(`Work builder completes ${count} questions at phone width`, async t => {
     const page = await open(t, { viewport: { width: 320, height: 568 } });
-    await page.goto("/");
-    const setup = page.locator("#onboarding");
-    await setup.getByRole("button", { name: /^Work/ }).click();
-    await setup.getByRole("radio").first().check();
-    await button(page, "Continue").click();
-    await setup.getByRole("radio").nth(count === 5 ? 0 : 2).check();
-    await button(page, "Start the questions").click();
+    await page.goto("/manual/work");
+    const state = createDefaultManualState("work", "memory", {
+      recipient: "work", misunderstanding: "", depth: count === 5 ? "note" : "deep",
+    });
+    await page.locator("input[type=file]").setInputFiles({
+      name: "work.json", mimeType: "application/json",
+      buffer: Buffer.from(serializeManualStateBackup(state)),
+    });
+    await page.getByText("Draft restored in Memory Mode.").waitFor();
     const prompt = page.locator("h1.type-question-builder");
     const answer = page.locator("fieldset input, input[type=text], textarea").first();
     await prompt.waitFor();
@@ -166,7 +166,7 @@ test("Home stays usable while local fonts load", async t => {
     await pending;
     await route.continue();
   });
-  const first = page.getByRole("button", { name: /^Work/ });
+  const first = page.getByRole("button", { name: /^Someone close/ });
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await first.waitFor();
@@ -174,12 +174,12 @@ test("Home stays usable while local fonts load", async t => {
     const box = await first.boundingBox();
     assert.ok(box.y + box.height <= 844);
     await first.press("Space");
-    await page.getByRole("heading", { name: "What should they understand?" }).waitFor();
+    await page.locator("[data-manual-builder]").waitFor();
   } finally {
     release();
   }
   await page.evaluate(() => document.fonts.ready);
-  assert.ok(await page.locator("#setup-question").evaluate(el => document.activeElement === el));
+  assert.ok(await page.locator("h1.type-question-builder").evaluate(el => document.activeElement === el));
   for (const url of requests) {
     if (url.protocol.startsWith("http")) assert.equal(url.origin, new URL(page.url()).origin);
   }
@@ -190,7 +190,7 @@ test("Home starts with the included excerpt and a visible first choice, with the
   const requests = [];
   page.on("request", request => requests.push(request.url()));
   await page.goto("/");
-  const first = page.getByRole("button", { name: /^Work/ });
+  const first = page.getByRole("button", { name: /^Someone close/ });
   await first.waitFor();
   await page.evaluate(() => document.fonts.ready);
   const box = await first.boundingBox();
@@ -248,7 +248,7 @@ for (const path of ["/how-it-works", "/privacy"]) {
     } else {
       assert.equal(await page.getByRole("link", { name: "Create your intro" }).count(), 1);
       assert.equal(await main.locator("blockquote").count(), 1);
-      assert.equal(await main.locator("ol li").count(), 4);
+      assert.equal(await main.locator("ol li").count(), 3);
       const faq = main.locator("details").first();
       assert.equal(await faq.locator("p").isVisible(), false);
       await faq.locator("summary").press("Enter");
@@ -268,17 +268,15 @@ test("setup through Send fits narrow and wide layouts, including a bottom inset"
   await page.locator("#onboarding").waitFor();
   await fit(page, "Setup");
   await page.getByRole("button", { name: /^Hard conversation/ }).click();
-  await button(page, "Continue").click();
-  await button(page, "Start the questions").click();
   const field = page.locator("[aria-labelledby^=question-]:is(input,textarea)");
   await field.fill("A longer answer. " + "ÉtéŁ".repeat(130));
   await fit(page, "Builder");
   await button(page, "Preview intro").click();
-  await button(page, "Review sharing").last().waitFor();
+  await button(page, "Change what’s included").last().waitFor();
   await fit(page, "Preview");
-  await button(page, "Review sharing").last().click();
+  await button(page, "Change what’s included").last().click();
   await fit(page, "Review");
-  await button(page, "Continue to share or save").click();
+  await button(page, "More ways to share or save").click();
   await button(page, "Copy link").waitFor();
   assert.equal(await page.evaluate(() => window.scrollY), 0, "Send should open at the top");
   await fit(page, "Send");
@@ -294,7 +292,7 @@ test("setup through Send fits narrow and wide layouts, including a bottom inset"
   const back = button(page, "Back to Review");
   await back.scrollIntoViewIfNeeded();
   await back.tap();
-  await button(page, "Continue to share or save").waitFor();
+  await button(page, "More ways to share or save").waitFor();
 });
 
 test("keyboard focus stays in dialogs and returns to the menu trigger after installation help", async t => {
@@ -342,85 +340,33 @@ test("navigation after interrupted speculative builder loading", async t => {
   await page.goto("/");
   const failed = page.waitForEvent("requestfailed", request => chunk.test(request.url()));
   await page.getByRole("button", { name: /^Hard conversation/ }).click();
-  await button(page, "Continue").focus();
   await failed;
-  await button(page, "Continue").click();
-  await button(page, "Start the questions").click();
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Hard conversation/ }).click();
   await page.locator("[data-manual-builder]").waitFor();
 });
 
-test("setup keeps choices on Back and delivers every recipient and depth", async t => {
+test("setup starts a three-question intro for every recipient", async t => {
   const page = await open(t, { viewport: { width: 320, height: 420 } });
   await page.goto("/");
   const setup = page.locator("#onboarding");
-  const group = setup.getByRole("radiogroup");
-  const choices = group.getByRole("radio");
-  const recipients = ["Work", "Someone close", "Hard conversation", "Two of us"];
-  const depths = ["note", "manual", "deep"];
-  const topics = ["how I communicate", "how I work best", "what I need when stressed",
-    "how I show care", "what gets misread", "what helps us get along"];
+  const recipients = [
+    ["Someone close", "me", "someone close"],
+    ["Two of us", "us", "two of us"],
+    ["Hard conversation", "talk", "hard conversation"],
+    ["Work", "work", "work"],
+  ];
 
-  async function checkStep(title, count, selected) {
-    const heading = setup.getByRole("heading", { name: title });
-    await heading.waitFor();
-    assert.equal(await group.getAttribute("aria-labelledby"), await heading.getAttribute("id"));
-    assert.equal(await choices.count(), count);
-    assert.ok(await choices.nth(selected).isChecked());
-    assert.ok(await heading.evaluate(el => {
-      const box = el.getBoundingClientRect();
-      return document.activeElement === el && box.top >= 0 && box.bottom <= innerHeight;
-    }));
-    await page.keyboard.press("Tab");
-    assert.ok(await choices.nth(selected).evaluate(el => document.activeElement === el));
-  }
-
-  for (const [i, mode] of ["work", "me", "talk", "us"].entries()) {
-    for (const [j, depth] of depths.entries()) {
-      const audience = setup.getByRole("button").nth(i);
-      await audience.waitFor();
-      assert.equal(await button(page, "Continue").count(), 0);
-      const topic = (i * 3 + j) % topics.length;
-      if (j === 0) {
-        await setup.getByRole("button").first().focus();
-        for (let n = 0; n < i; n++) await page.keyboard.press("Tab");
-        await page.keyboard.press("Enter");
-        await checkStep("What should they understand?", 6, 0);
-        for (let n = 0; n < topic; n++) await page.keyboard.press("ArrowDown");
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Enter");
-        await checkStep("How many questions would you like?", 3, 1);
-        await page.keyboard.press("ArrowUp");
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Enter");
-        await checkStep("What should they understand?", 6, topic);
-        await button(page, "Back").press("Enter");
-        assert.ok(await audience.evaluate(el => el === document.activeElement));
-        await button(page, "Read the sample").press("Enter");
-        await button(page, "Back to setup").press("Enter");
-        await audience.press("Enter");
-        await checkStep("What should they understand?", 6, topic);
-        await button(page, "Continue").press("Enter");
-        await checkStep("How many questions would you like?", 3, 0);
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Enter");
-      } else {
-        const act = j === 1 ? "tap" : "click";
-        await audience[act]();
-        await choices.nth(topic)[act]();
-        await button(page, "Continue")[act]();
-        for (const count of [5, 12, 36]) await group.getByText(count + " questions").waitFor();
-        await choices.nth(j)[act]();
-        await button(page, "Start the questions")[act]();
-      }
-      await page.locator("[data-manual-builder]").waitFor();
-      assert.equal(new URL(page.url()).pathname, "/manual/" + mode);
-      assert.deepEqual(await page.evaluate(() => history.state.usr), {
-        mode, onboarding: { recipient: recipients[i].toLowerCase(), misunderstanding: topics[topic], depth },
-      });
-      await page.getByText("1 / " + [5, 12, 36][j], { exact: true }).first().waitFor({ state: "attached" });
-      await button(page, "Exit intro").click();
-    }
+  for (const [label, mode, recipient] of recipients) {
+    const audience = setup.getByRole("button", { name: new RegExp("^" + label) });
+    await audience.waitFor();
+    await audience.click();
+    await page.locator("[data-manual-builder]").waitFor();
+    assert.equal(new URL(page.url()).pathname, "/manual/" + mode);
+    assert.deepEqual(await page.evaluate(() => history.state.usr), {
+      mode, onboarding: { recipient, misunderstanding: "", depth: "short" },
+    });
+    await page.getByText("1 / 3", { exact: true }).first().waitFor({ state: "attached" });
+    await button(page, "Exit intro").click();
   }
 });

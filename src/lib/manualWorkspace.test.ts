@@ -20,6 +20,7 @@ function createNoopActions(): ManualWorkspaceActions {
     updateVisibility: () => {},
     updateArtifactFormat: () => {},
     updateTone: () => {},
+    updateDepth: () => {},
     setStorageMode: () => {},
   };
 }
@@ -57,8 +58,21 @@ test("manual workspace exposes answer notes and visibility through one interface
 
 test("manual workspace chooses default artifact formats from onboarding context", () => {
   assert.equal(defaultArtifactFormat(), "full");
+  assert.equal(defaultArtifactFormat({ recipient: "a friend", misunderstanding: "", depth: "short" }), "full");
   assert.equal(defaultArtifactFormat({ recipient: "a friend", misunderstanding: "", depth: "note" }), "summary");
   assert.equal(defaultArtifactFormat({ recipient: "my manager", misunderstanding: "", depth: "manual" }), "full");
+});
+
+test("a new direct visit starts the short intro instead of twelve questions", () => {
+  const state = createDefaultManualState("us", "memory", {
+    recipient: "two of us",
+    misunderstanding: "",
+    depth: "short",
+  });
+  const workspace = createManualWorkspace(state, "us", createNoopActions());
+  assert.ok(workspace);
+  assert.equal(workspace.config.questions.length, 3);
+  assert.ok(workspace.config.questions.every((question) => question.defaultVisibility === "share"));
 });
 
 test("private JSON backup preserves share, private, and hidden answers and notes", () => {

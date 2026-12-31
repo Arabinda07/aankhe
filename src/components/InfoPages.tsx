@@ -52,9 +52,8 @@ export function HowItWorksPage() {
         <h2 className="type-reading-heading">Write your intro</h2>
         <ol className="list-decimal space-y-2 pl-5">
           <li>Choose who the intro is for.</li>
-          <li>Answer the questions that matter to you.</li>
-          <li>Preview your intro and review what to include.</li>
-          <li>Send a link or save an image or PDF.</li>
+          <li>Answer three questions.</li>
+          <li>Preview your intro and send it, or write more.</li>
         </ol>
       </section>
 

@@ -60,7 +60,7 @@ export function Disclosure({ label, detail, children, id, disabled }: { disabled
 }
 
 export function VisibilityControls({ workspace, policy, onContinue }: { workspace: ManualWorkspace; policy: ArtifactStudioPolicy; onContinue: () => void }) {
-  const { manual, formatOptions, toneOptions, isSectionExcluded } = policy;
+  const { manual, formatOptions, isSectionExcluded } = policy;
   const { config, excludedSections } = workspace;
   const format = formatOptions.find(option => option.id === manual.artifactFormat)!;
   const selected = config.sections.filter(section => !isSectionExcluded(section.id));
@@ -104,7 +104,7 @@ export function VisibilityControls({ workspace, policy, onContinue }: { workspac
 
         {manual.sections.length > 0 && (
           <SoftButton forward onClick={onContinue}>
-            {policy.exportMode === "private" ? "Save private copy" : "Continue to share or save"}
+            {policy.exportMode === "private" ? "Save private copy" : "More ways to share or save"}
           </SoftButton>
         )}
       </div>
@@ -120,17 +120,6 @@ export function VisibilityControls({ workspace, policy, onContinue }: { workspac
               {section.title}
             </label>
           ))}
-        </Disclosure>
-        <Disclosure label="Writing tone" detail={toneOptions.find(tone => tone.id === manual.tone)?.label}>
-          <div role="radiogroup" aria-label="Writing tone">
-            {toneOptions.map(tone => (
-              <label key={tone.id} className={choiceClassName}>
-                <input type="radio" name="tone" className={indicatorClassName}
-                  checked={tone.id === manual.tone} onChange={() => workspace.updateTone(tone.id)} />
-                {tone.label}
-              </label>
-            ))}
-          </div>
         </Disclosure>
         {workspace.exportDraftJson && workspace.importDraftJson && (
           <Disclosure label="Draft backup">

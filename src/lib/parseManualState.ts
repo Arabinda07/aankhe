@@ -55,7 +55,7 @@ export function parseManualState(raw: unknown): ManualState | null {
   if (onboarding !== undefined) {
     if (!record(onboarding)) return null;
     const { depth, recipient, misunderstanding } = onboarding;
-    if ((depth !== "manual" && depth !== "deep" && depth !== "note") ||
+    if ((depth !== "short" && depth !== "manual" && depth !== "deep" && depth !== "note") ||
         typeof recipient !== "string" || typeof misunderstanding !== "string") return null;
     state.onboarding = { depth, recipient, misunderstanding };
   }

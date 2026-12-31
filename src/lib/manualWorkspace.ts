@@ -32,6 +32,7 @@ export interface ManualWorkspace extends ManualWorkspaceActions {
   hasLocalOnlyContent: boolean;
   mode: ModeId;
   storageMode: StorageMode;
+  onboarding?: OnboardingContext;
   config: ModeConfig;
   visibilityCounts: VisibilityCounts;
   getAnswer: (questionId: string) => ManualAnswer | undefined;
@@ -49,6 +50,7 @@ export interface ManualWorkspaceActions {
   updateVisibility: (questionId: string, visibility: Visibility) => void;
   updateArtifactFormat: (format: ArtifactFormat) => void;
   updateTone: (tone: TonePreference) => void;
+  updateDepth: (depth: OnboardingContext["depth"]) => void;
   setStorageMode: (storageMode: StorageMode) => void;
   exportDraftJson?: () => string;
   importDraftJson?: (rawJson: string) => { ok: boolean; mode?: ModeId; error?: string };
@@ -116,6 +118,7 @@ export function createManualWorkspace(
     hasLocalOnlyContent: visibilityCounts.answeredCount > visibilityCounts.shareableCount,
     mode: state.mode,
     storageMode: state.storageMode,
+    onboarding: state.onboarding,
     config,
     visibilityCounts,
     getAnswer: (questionId) => state.answers[questionId],

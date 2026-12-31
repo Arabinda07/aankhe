@@ -40,9 +40,16 @@ export function findQuestionOption(question: Question, value: string): string | 
 
 // ── Mode configuration ─────────────────────────────────────────────
 
+const SHORT_QUESTION_IDS: Record<ModeId, readonly string[]> = {
+  me: ["M_M_01", "M_M_10", "M_M_12"],
+  work: ["W_M_02", "W_M_01", "W_M_03"],
+  talk: ["T_M_01", "T_M_06", "T_M_11"],
+  us: ["U_M_01", "U_M_02", "U_M_05"],
+};
+
 export function getModeConfigForDepth(mode: ModeId, depth: ManualDepth = "manual"): ModeConfig {
   const config = PROTOCOL_MANIFEST[mode];
-  const questions = selectQuestionsForDepth(config.questions, depth);
+  const questions = selectQuestionsForDepth(mode, config.questions, depth);
   const activeSectionIds = new Set(questions.map((question) => question.sectionId));
 
   return {
@@ -52,11 +59,18 @@ export function getModeConfigForDepth(mode: ModeId, depth: ManualDepth = "manual
   };
 }
 
-function selectQuestionsForDepth(questions: Question[], depth: ManualDepth): Question[] {
+function selectQuestionsForDepth(mode: ModeId, questions: Question[], depth: ManualDepth): Question[] {
   if (depth === "deep") return questions;
 
   const mvpQuestions = questions.filter((question) => question.depth === "mvp");
   if (depth === "manual") return mvpQuestions;
+  if (depth === "short") {
+    return SHORT_QUESTION_IDS[mode].map((id) => {
+      const question = mvpQuestions.find((item) => item.id === id);
+      if (!question) throw new Error(`Missing short question ${id}`);
+      return question;
+    });
+  }
 
   return [...mvpQuestions]
     .sort((a, b) => (a.priority ?? Number.POSITIVE_INFINITY) - (b.priority ?? Number.POSITIVE_INFINITY))

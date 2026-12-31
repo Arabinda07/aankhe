@@ -27,7 +27,7 @@ async function session(t) {
 test("Parichay returns to the opening page from setup, sample and other routes", async t => {
   const page = await session(t);
   const home = page.getByRole("link", { name: "Parichay home" });
-  const audience = page.getByRole("button", { name: /^Work/ });
+  const audience = page.getByRole("button", { name: /^Someone close/ });
   async function goHome() {
     await home.click();
     await page.waitForURL(server.resolvedUrls.local[0]);
@@ -36,15 +36,14 @@ test("Parichay returns to the opening page from setup, sample and other routes",
   }
   await page.goto("/");
   await audience.click();
-  await page.getByRole("button", { name: "Continue" }).waitFor();
+  await page.locator("[data-manual-builder]").waitFor();
   await goHome();
   await page.getByRole("button", { name: "Read the sample" }).click();
   await page.locator("#sample-intro article").waitFor();
   await goHome();
   await page.setViewportSize({ width: 390, height: 640 });
   await audience.click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Start the questions" }).waitFor();
+  await page.locator("[data-manual-builder]").waitFor();
   await goHome();
   for (const path of ["/privacy", "/how-it-works", "/manual/work", "/manual/me#s=" + encodeState(SAMPLE_PERSONAL_STATE)]) {
     await page.goto(path);
@@ -201,7 +200,7 @@ test("one tap changes theme across reading, writing and information pages", asyn
     await page.locator("h1.type-question-builder").waitFor();
     await switchTheme();
     await page.getByRole("button", { name: /^Preview/ }).click();
-    await page.getByRole("button", { name: "Review sharing" }).waitFor();
+    await page.getByRole("button", { name: "Change what’s included" }).waitFor();
     await switchTheme();
   }
 

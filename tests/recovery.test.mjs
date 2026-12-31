@@ -41,7 +41,7 @@ test("an empty shared intro offers a way out without promising an export", async
   await page.locator("[data-shared-intro]").waitFor();
   assert.match(await page.locator("main").innerText(), /ask the sender/i);
   assert.equal(await page.getByRole("button", { name: "Review & export" }).count(), 0);
-  await press(page, "Create your own");
+  await press(page, "Start an intro");
   await page.locator("#onboarding").waitFor();
 });
 
@@ -77,10 +77,9 @@ test("a missing preview module leaves the draft available for backup", async t =
   await answer.fill("Keep this draft");
   await press(page, "Preview intro");
   await page.getByRole("alert").filter({ hasText: /preview/i }).waitFor({ timeout: 3000 });
+  await page.getByRole("button", { name: "Download backup" }).waitFor();
   await press(page, "Back to answers");
   assert.equal(await answer.inputValue(), "Keep this draft");
-  await page.getByText("Draft backup", { exact: true }).click();
-  await page.getByRole("button", { name: "Download backup" }).waitFor();
 });
 
 test("StrictMode handles valid, invalid and valid manual routes in one document", async t => {
@@ -98,6 +97,7 @@ test("StrictMode handles valid, invalid and valid manual routes in one document"
 
 test("opening a note does not steal focus back from the next action", async t => {
   const page = await open(t);
+  await press(page, "Leave this question");
   const skip = page.getByRole("button", { name: "Not ready yet" });
   await page.getByRole("button", { name: "Add a note" }).evaluate(async (button, next) => {
     button.click();
@@ -113,6 +113,7 @@ test("keyboard skips, note-only progress, backup, review and shared intro agree"
   const answer = page.locator("[aria-labelledby^=question-]:is(input,textarea)");
   const note = page.getByLabel("Note (optional)");
   const progress = page.getByLabel("Jump to section").getByRole("button").first();
+  await press(page, "Leave this question");
   const warning = page.getByText("Either choice clears your answer and note.");
   assert.equal(await warning.count(), 0);
   await answer.fill("temporary");
@@ -132,19 +133,20 @@ test("keyboard skips, note-only progress, backup, review and shared intro agree"
   assert.ok(await page.locator("h1:focus").count());
   await page.locator("[aria-controls=sections]").press("Enter");
   await press(page, "Next unanswered");
-  await page.getByRole("heading", { name: /their concerns/ }).waitFor();
+  await page.getByRole("heading", { name: /What would you like them to do/ }).waitFor();
   await page.getByRole("textbox").first().fill("discard");
   await press(page, "Add a note");
   await note.fill("discard this note");
+  await press(page, "Leave this question");
   await press(page, "Not ready yet");
-  const download = page.waitForEvent("download");
   await page.getByText("Draft backup", { exact: true }).press("Enter");
+  const download = page.waitForEvent("download");
   await press(page, "Download backup");
   const path = await (await download).path();
   const state = JSON.parse(await readFile(path, "utf8")).state;
   assert.deepEqual(state.answers, {});
   assert.deepEqual(state.answerNotes, { T_M_01: "Keep this nuance" });
-  assert.equal(state.visibilityByQuestion.T_M_02, "private");
+  assert.equal(state.visibilityByQuestion.T_M_06, "private");
   page.once("dialog", d => d.accept());
   await page.locator("input[type=file]").setInputFiles({ name: "draft.json", mimeType: "application/json", buffer: await readFile(path) });
   await page.getByText("Draft restored in Memory Mode.").waitFor();
@@ -153,10 +155,10 @@ test("keyboard skips, note-only progress, backup, review and shared intro agree"
   assert.match(await progress.innerText(), /1\/2/);
   await press(page, "Preview intro");
   await page.getByText(/Keep this nuance/).first().waitFor();
-  await press(page, "Review sharing");
+  await press(page, "Change what’s included");
   await page.getByRole("button", { name: /Review individual answers/ }).click();
   await page.locator("#answer-review-panel").getByText("Note: Keep this nuance").waitFor();
-  await press(page, "Continue to share or save");
+  await press(page, "More ways to share or save");
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
     value: { async writeText(text) { window.copied = text; } },
   }));
@@ -177,8 +179,8 @@ test("a refused history write cannot unmount the draft during a privacy change",
   const page = await open(t);
   await page.locator("[aria-labelledby^=question-]:is(input,textarea)").fill("keep this answer");
   await press(page, "Preview intro");
-  await press(page, "Review sharing");
-  await press(page, "Continue to share or save");
+  await press(page, "Change what’s included");
+  await press(page, "More ways to share or save");
   await press(page, "URL Mode");
   await press(page, "Turn on URL Mode");
   await press(page, "Review sharing");
@@ -207,6 +209,7 @@ test("an invalid backup preserves a note-only answer until explicitly cleared", 
   });
   await page.getByRole("alert").waitFor();
   assert.equal(await note.inputValue(), "Local nuance");
+  await press(page, "Leave this question");
   await press(page, "Doesn’t apply");
   await press(page, "Previous");
   assert.equal(await note.count(), 0);

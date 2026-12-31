@@ -11,6 +11,7 @@ import { Disclosure } from "./VisibilityControls";
 import { QRCodeSVG } from "qrcode.react";
 import { ModeId } from "../../lib/schemaTypes";
 import { getURLSizeCategory } from "../../lib/urlSize";
+import { canNativeShare, whatsappShareUrl } from "../../lib/shareActions";
 import { SoftButton } from "../SoftButton";
 
 interface ShareControlsProps {
@@ -21,6 +22,8 @@ interface ShareControlsProps {
   failedCopy: string;
 
   onCopyMessage: (message: string) => void;
+  onNativeShare?: () => void;
+  nativeShareAvailable?: boolean;
 }
 
 interface MessageOpener {
@@ -92,6 +95,11 @@ function getMessageOpeners(mode: ModeId = "me"): MessageOpener[] {
 
   return [
     {
+      id: "easy",
+      label: "Easy to send",
+      text: "This was easier to write than to say.",
+    },
+    {
       id: "warm",
       label: "Warm",
       text: "I wrote down a few things I’d like you to know about me.",
@@ -117,15 +125,29 @@ export function ShareControls({
   failedCopy,
 
   onCopyMessage,
+  onNativeShare,
+  nativeShareAvailable = canNativeShare(),
 }: ShareControlsProps) {
   const openers = useMemo(() => getMessageOpeners(mode), [mode]);
   const [selectedOpenerId, setSelectedOpenerId] = useState<string>(openers[0]?.id || "warm");
   const size = getURLSizeCategory(sharedUrl);
   const activeOpener = openers.find((item) => item.id === selectedOpenerId) || openers[0];
   const message = `${activeOpener.text}\n${sharedUrl}`;
-
   return (
     <>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {nativeShareAvailable && onNativeShare && (
+          <SoftButton onClick={onNativeShare}>Share</SoftButton>
+        )}
+        <a
+          href={whatsappShareUrl(mode, sharedUrl)}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="type-ui-label inline-flex min-h-11 items-center text-parichay-accent hover:text-parichay-text"
+        >
+          WhatsApp
+        </a>
+      </div>
       {size !== "safe" && (
         <div className="type-caption flex gap-3 text-parichay-danger">
           <WarningCircle size={20} className="shrink-0 text-parichay-danger" aria-hidden="true" />

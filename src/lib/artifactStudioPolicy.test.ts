@@ -19,6 +19,7 @@ const noopActions: ManualWorkspaceActions = {
   updateVisibility: () => {},
   updateArtifactFormat: () => {},
   updateTone: () => {},
+  updateDepth: () => {},
   setStorageMode: () => {},
 };
 

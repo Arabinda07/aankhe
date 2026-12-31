@@ -66,13 +66,18 @@ function raw(url) {
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" });
 const click = (page, name) => button(page, name).last().click();
 const format = (page, name) => page.getByRole("radio", { name }).click();
-const review = page => click(page, "Review sharing");
-const send = page => click(page, "Continue to share or save");
+const review = page => click(page, "Change what’s included");
+const send = page => click(page, "More ways to share or save");
 const input = page => page.locator("[aria-labelledby^=question-]:is(input,textarea)");
 const upload = (page, state) => page.locator("input[type=file]").setInputFiles({
   name: "test.json", mimeType: "application/json", buffer: Buffer.from(serializeManualStateBackup(state)),
 });
 async function save(page) {
+  if (!(await button(page, "Download backup").count())) {
+    if (await button(page, "Preview intro").count()) await click(page, "Preview intro");
+    else if (await button(page, "Preview").count()) await click(page, "Preview");
+    if (await button(page, "Change what’s included").count()) await review(page);
+  }
   if (await button(page, "Draft backup").count()) await click(page, "Draft backup");
   const download = page.waitForEvent("download");
   await click(page, "Download backup");
@@ -89,12 +94,12 @@ test("preview is independent of format and empty versions cannot advance", async
   await upload(page, state);
   await page.getByText("Draft restored in Memory Mode.").waitFor();
   await click(page, "Preview");
-  await button(page, "Review sharing").first().waitFor();
-  assert.equal(await button(page, "Review sharing").count(), 1);
+  await button(page, "Change what’s included").first().waitFor();
+  assert.equal(await button(page, "Change what’s included").count(), 1);
   await format(page, /^Private view/);
   assert.match(await page.locator("article:visible").innerText(), /note04/);
   assert.doesNotMatch(await page.locator("[data-print-root]").innerText(), /note04|note05/);
-  await button(page, "Review sharing").press("Enter");
+  await button(page, "Change what’s included").press("Enter");
   assert.ok(await page.getByRole("radio", { name: /^Full intro/ }).isChecked());
   const summary = page.getByRole("status", { name: "Sharing summary" });
   assert.match(await summary.innerText(), /5 included.*1 private.*1 omitted/s);
@@ -102,30 +107,23 @@ test("preview is independent of format and empty versions cannot advance", async
   assert.match(await summary.innerText(), /3 included.*1 private.*3 omitted/s);
   await format(page, /^Private copy/);
   assert.match(await summary.innerText(), /5 included.*1 private.*1 omitted/s);
-  await button(page, /Writing tone/).press("Enter");
-  const tones = page.getByRole("radiogroup", { name: "Writing tone" }).getByRole("radio");
-  assert.equal(await tones.count(), 6);
-  await tones.first().press("ArrowRight");
-  assert.ok(await tones.nth(1).isChecked());
   await button(page, "Back to Preview").press("Enter");
   await format(page, /^Shared view/);
   assert.doesNotMatch(await page.locator("article:visible").innerText(), /note04|note05|note12/);
   await review(page);
   assert.ok(await page.getByRole("radio", { name: /^Private copy/ }).isChecked());
-  await button(page, /Writing tone/).press("Enter");
-  assert.ok(await tones.nth(1).isChecked());
   await button(page, /Sections/).press("Enter");
   const sections = page.getByRole("checkbox");
   for (const section of await sections.all()) await section.press("Space");
   assert.equal(await button(page, "Save private copy").count(), 0);
   assert.match(await summary.innerText(), /0 included.*0 private.*7 omitted/s);
   await format(page, /^Full intro/);
-  assert.equal(await button(page, "Continue to share or save").count(), 0);
+  assert.equal(await button(page, "More ways to share or save").count(), 0);
   await page.evaluate(() => document.documentElement.style.fontSize = "200%");
   await page.setViewportSize({width: 320, height: 568});
   await fits(page);
   await sections.first().press("Space");
-  assert.ok(await button(page, "Continue to share or save").isEnabled());
+  assert.ok(await button(page, "More ways to share or save").isEnabled());
   await fits(page);
 });
 
@@ -139,7 +137,7 @@ test("a private-only draft requires Private copy and has no public delivery acti
   await review(page);
   for (const name of [/^Full intro/, /^Summary intro/]) {
     await format(page, name);
-    assert.equal(await button(page, "Continue to share or save").count(), 0);
+    assert.equal(await button(page, "More ways to share or save").count(), 0);
     assert.doesNotMatch(await page.locator("[data-print-root]").textContent(), /marker|note0/);
   }
   await format(page, /^Private copy/);
@@ -167,7 +165,7 @@ test("clearing the last answer restores focus and offers a way back", async t =>
   await field.fill("");
   await edit.press("Enter");
   assert.ok(await details.evaluate(el => el === document.activeElement));
-  assert.equal(await button(page, "Continue to share or save").count(), 0);
+  assert.equal(await button(page, "More ways to share or save").count(), 0);
   await button(page, "Back to answers").press("Enter");
   assert.equal(await input(page).inputValue(), "");
 });
@@ -252,7 +250,7 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   await click(page, "Turn on URL Mode");
   assert.deepEqual(raw(page.url()), payload);
   assert.deepEqual(await page.evaluate(() => window.history.state), history);
-  await review(page);
+  await click(page, "Review sharing");
   await format(page, /^Private copy/);
   assert.equal(raw(page.url()).artifactFormat, "summary");
   assert.deepEqual(raw(page.url()).answers, payload.answers);
@@ -260,7 +258,7 @@ test("summary, exclusions, recipient edits, clipboard and immediate privacy chan
   await button(page, "Turn off URL Mode").waitFor();
   assert.equal(await page.getByRole("textbox").count(), 0);
   assert.equal(await page.getByRole("alert").filter({ hasText: "Copy failed" }).count(), 0);
-  await review(page);
+  await click(page, "Review sharing");
   await format(page, /^Full intro/);
   await click(page, /Sections/);
   await page.getByRole("checkbox", { name: "How I see it" }).check();
@@ -376,7 +374,7 @@ test("invalid routes return to Home", async t => {
   const page = await open(t, "/missing");
   await page.waitForURL(baseURL);
   await page.getByRole("heading", { name: "Who’s your intro for?" }).waitFor();
-  await page.getByRole("button", { name: /^Work/ }).waitFor();
+  await page.getByRole("button", { name: /^Someone close/ }).waitFor();
 });
 
 test("invalid links, hash navigation and unsaved work guards", async t => {
@@ -494,8 +492,9 @@ test("landing samples support keyboard selection and narrow screens", async t =>
   assert.equal(await scenarios.count(), 0);
   assert.ok(await trigger.evaluate(el => el === document.activeElement && el.getBoundingClientRect().top >= 0));
   await button(page, /^Hard conversation/).press("Enter");
-  await button(page, "Back").press("Enter");
-  assert.ok(await button(page, /^Hard conversation/).evaluate(el => el === document.activeElement));
+  await page.locator("[data-manual-builder]").waitFor();
+  await button(page, "Exit intro").press("Enter");
+  await page.getByRole("heading", { name: "Who’s your intro for?" }).waitFor();
   assert.equal(await page.locator(".manual-preview-shell").count(), 0);
   await fits(page);
 });
