@@ -26,6 +26,9 @@ export function ManualPreview({ manual, titleLevel = 3 }: ManualPreviewProps) {
         <time dateTime={manual.updatedAt}>
           {date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
         </time>
+        {manual.artifactFormat === "private" && (
+          <span className="text-parichay-private">Private copy</span>
+        )}
       </div>
 
       {manual.sections.map(section => (

@@ -15,6 +15,23 @@ const draft: ManualState = {
   visibilityByQuestion: {},
 };
 
+test("a private copy keeps the personal title", () => {
+  const manual = composeManual({
+    ...draft, artifactFormat: "private", answers: { M_M_01: ["listen"] },
+    visibilityByQuestion: { M_M_01: "share" },
+  });
+  assert.equal(manual.title, "A little about me");
+  assert.equal(manual.artifactFormat, "private");
+});
+
+test("scale answers read as sentences rather than form scores", () => {
+  const manual = composeManual({
+    ...draft, answers: { M_M_08: 2 }, visibilityByQuestion: { M_M_08: "private" },
+  });
+  assert.equal(manual.sections[0].details[0].text, "In close relationships, I lean toward more independent time.");
+  assert.doesNotMatch(manual.sections[0].details[0].text, /out of 5|1 =/);
+});
+
 test("a finished short intro with default visibility still has a shareable preview", () => {
   const state: ManualState = {
     mode: "us",
@@ -57,7 +74,7 @@ test("mutual support, scale direction and notes survive every tone", () => {
     const note = "I usually need a pause. Please ask before assuming.";
     const work = composeManual({ ...draft, tone, mode: "work", answers: { W_D_09: 4 }, answerNotes: { W_D_09: note } });
     assert.deepEqual(work.sections[0].details.map(detail => detail.text), [
-      "How long it takes me to refocus after an interruption — 4 out of 5, from a quick reset to a slow one.", note,
+      "After an interruption, it usually takes me a while to refocus.", note,
     ]);
   }
 });
@@ -71,7 +88,7 @@ test("every answer choice renders as prose in all six tones", () => {
       const options = q.options?.map(option => ({
         value: q.type === "multiSelect" ? [getOptionValue(option)] : getOptionValue(option),
         expected: getOptionManualMeaning(option),
-      })) ?? (q.type === "scale" ? [{ value: 3, expected: "3" }] : [{ value: "my own words", expected: "my own words" }]);
+      })) ?? (q.type === "scale" ? [{ value: 3, expected: "." }] : [{ value: "my own words", expected: "my own words" }]);
 
       for (const { value, expected } of options) {
         for (const tone of tones) {
@@ -83,6 +100,7 @@ test("every answer choice renders as prose in all six tones", () => {
           assert.ok(text?.includes(expected), context);
           if (text.includes("\n")) assert.ok(text.endsWith(expected), context);
           else assert.match(text, /^[A-Z].*[.!?]$/, context);
+          if (q.type === "scale") assert.doesNotMatch(text, /out of 5|\b[1-5] = /, context);
           assert.doesNotMatch(text, /\bi\b|\b(?:both are true|neither fits)\b|\{answer\}|\w_\w|undefined|[.!?]\./, context);
           assert.doesNotMatch(text, /usually (?:may|often)|please calls|with I like|as the stakes|use talk|start with listen/i, context);
         }

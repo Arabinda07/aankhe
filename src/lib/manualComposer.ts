@@ -91,7 +91,64 @@ function formatAnswer(question: Question, value: ManualState["answers"][string])
     return formatSingleAnswer(question, value);
   }
 
+  if (question.type === "scale") return formatScale(question, Number(value));
   return String(value);
+}
+
+const SCALE_PROSE: Record<string, Record<number, string>> = {
+  M_M_08: {
+    1: "In close relationships, I feel steadier with more independent time.",
+    2: "In close relationships, I lean toward more independent time.",
+    3: "In close relationships, I need a balance of independent time and shared time.",
+    4: "In close relationships, I lean toward more shared time.",
+    5: "In close relationships, I feel steadier with more shared time.",
+  },
+  M_D_11: {
+    1: "I need notice before I can say yes to plans.",
+    2: "I usually need some notice before I can say yes to plans.",
+    3: "I can say yes to plans with a little notice, and sometimes on the spot.",
+    4: "Spontaneous plans are usually easy for me.",
+    5: "Spontaneous plans are easy for me.",
+  },
+  W_M_12: {
+    1: "Back-to-back video meetings drain my energy quickly.",
+    2: "Back-to-back video meetings usually drain my energy.",
+    3: "Back-to-back video meetings can go either way for my energy.",
+    4: "Back-to-back video meetings are usually manageable, and sometimes energizing.",
+    5: "Back-to-back video meetings are usually energizing for me.",
+  },
+  W_D_09: {
+    1: "After an interruption, I can usually refocus quickly.",
+    2: "After an interruption, I usually need a short reset before I can refocus.",
+    3: "After an interruption, I need a moderate pause before I can refocus.",
+    4: "After an interruption, it usually takes me a while to refocus.",
+    5: "After an interruption, it takes me a long time to refocus.",
+  },
+  W_D_11: {
+    1: "When I hand off a task, I usually keep the handoff high-level.",
+    2: "When I hand off a task, I usually give a light amount of detail.",
+    3: "When I hand off a task, I give a moderate amount of detail.",
+    4: "When I hand off a task, I usually include a good amount of detail.",
+    5: "When I hand off a task, I usually give a detailed handoff.",
+  },
+  W_D_17: {
+    1: "Saying no to a new project is usually easy for me.",
+    2: "Saying no to a new project is usually fairly easy for me.",
+    3: "Saying no to a new project takes some effort for me.",
+    4: "Saying no to a new project is often hard for me.",
+    5: "Saying no to a new project is hard for me.",
+  },
+  U_D_16: {
+    1: "When feelings are hurt, we tend to assume harm quickly.",
+    2: "When feelings are hurt, we sometimes assume harm before checking intent.",
+    3: "When feelings are hurt, we are mixed about checking intent before reacting.",
+    4: "When feelings are hurt, we usually try to check intent before reacting.",
+    5: "When feelings are hurt, we check intent first.",
+  },
+};
+
+function formatScale(question: Question, value: number): string {
+  return SCALE_PROSE[question.id]?.[value] ?? String(value);
 }
 
 function formatSingleAnswer(question: Question, value: string): string {
@@ -112,7 +169,6 @@ function audienceFor({ mode, onboarding }: ManualState): string {
 
 function titleForFormat(baseTitle: string, format: ArtifactFormat): string {
   if (format === "summary") return "Summary intro";
-  if (format === "private") return "Private copy";
   return baseTitle;
 }
 
